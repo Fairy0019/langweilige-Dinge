@@ -1,6 +1,8 @@
 param(
     [ValidateSet('Debug', 'Release')]
     [string]$Config = 'Release',
+    [ValidateSet('all', '01', '02', '03')]
+    [string]$Task = 'all',
     [switch]$Run,
     [switch]$Plan
 )
@@ -22,10 +24,10 @@ function Find-CMake {
     }
 
     $fallbacks = @(
+        'C:\游戏制作\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe',
         'C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe',
         'C:\Program Files\Microsoft Visual Studio\2022\Professional\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe',
-        'C:\Program Files\Microsoft Visual Studio\2022\Enterprise\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe',
-        'C:\游戏制作\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe'
+        'C:\Program Files\Microsoft Visual Studio\2022\Enterprise\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe'
     )
     foreach ($candidate in $fallbacks) {
         if (Test-Path -LiteralPath $candidate) { return $candidate }
@@ -33,11 +35,31 @@ function Find-CMake {
     throw 'cmake not found. Install CMake or the Visual Studio CMake component.'
 }
 
+if ($Task -eq '01') {
+    $moduleScript = Join-Path $root 'modules\01-prefix\build.ps1'
+    $scriptArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $moduleScript, '-Config', $Config)
+    if ($Run) { $scriptArgs += '-Run' }
+    if ($Plan) { $scriptArgs += '-Plan' }
+    & powershell @scriptArgs
+    exit $LASTEXITCODE
+}
+
+if ($Task -eq '02' -or $Task -eq '03') {
+    if ($Task -eq '02') {
+        Write-Host 'Task 02 (Packet Runner) is planned and has no build targets yet.'
+        Write-Host 'See modules\02-packet-runner\README.md and ROADMAP.md.'
+    } else {
+        Write-Host 'Task 03 (Rooted) is planned and has no build targets yet.'
+        Write-Host 'See modules\03-rooted\README.md and ROADMAP.md.'
+    }
+    exit 0
+}
+
 $cmake = Find-CMake
 $ctest = Join-Path (Split-Path -Parent $cmake) 'ctest.exe'
 $build = Join-Path $root 'build'
 
-Write-Host "Using cmake: $cmake"
+Write-Host "Repository build (all tasks) — using cmake: $cmake"
 & $cmake -S $root -B $build
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -50,9 +72,11 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($Run) {
     $exe = Join-Path $build "modules\01-prefix\$Config\prefix_sim.exe"
     & $exe --show
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
 if ($Plan) {
     $exe = Join-Path $build "modules\01-prefix\$Config\prefix_plan.exe"
     & $exe --auto
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }

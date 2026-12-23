@@ -1,3 +1,14 @@
+cmake_minimum_required(VERSION 3.20)
+project(prefix LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    enable_testing()
+endif()
+
 add_library(prefix_core STATIC
     src/ip.cpp
     src/topology.cpp
