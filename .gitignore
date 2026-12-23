@@ -1,3 +1,9 @@
+# Build outputs
+build/
+out/
+cmake-build-*/
+.vs/
+
 # OS
 Thumbs.db
 Desktop.ini
@@ -7,3 +13,4 @@ Desktop.ini
 .vscode/
 .idea/
 *.swp
+*.user

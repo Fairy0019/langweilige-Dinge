@@ -1,0 +1,25 @@
+# demo-office: two branch hosts talk to a server across a 10 Mbps bottleneck
+name demo-office
+
+host h1 10.0.1.10
+host h2 10.0.1.20
+host h3 10.0.2.30
+router r1
+router r2
+
+link h1 r1 100 1 32
+link h2 r1 100 1 32
+link r1 r2 10 5 16
+link r2 h3 100 1 32
+
+route r1 10.0.1.10/32 h1
+route r1 10.0.1.20/32 h2
+route r1 10.0.2.0/24 r2
+route r2 10.0.2.30/32 h3
+route r2 10.0.1.0/24 r1
+
+rate 1400
+source h1 3
+source h2 1
+dest h3 1
+size 64 1500
