@@ -1,7 +1,8 @@
 param(
     [ValidateSet('Debug', 'Release')]
     [string]$Config = 'Release',
-    [switch]$Run
+    [switch]$Run,
+    [switch]$Plan
 )
 
 $ErrorActionPreference = 'Stop'
@@ -49,4 +50,9 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($Run) {
     $exe = Join-Path $build "modules\01-prefix\$Config\prefix_sim.exe"
     & $exe --show
+}
+
+if ($Plan) {
+    $exe = Join-Path $build "modules\01-prefix\$Config\prefix_plan.exe"
+    & $exe --auto
 }

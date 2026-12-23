@@ -1,0 +1,11 @@
+# vlsm-101: plan a small branch network inside one /22
+name vlsm-101
+
+base 192.168.0.0/22
+
+subnet hq 200
+subnet branch-a 100
+subnet branch-b 100
+subnet dmz 25
+subnet guest 10
+subnet wan-link 2
