@@ -89,3 +89,72 @@ TEST_CASE(scenario_loader_reports_missing_file) {
     }
     CHECK(false && "expected ScenarioError");
 }
+
+TEST_CASE(scenario_parser_supports_models_and_flows) {
+    const std::string topology =
+        "host a 10.0.0.1\n"
+        "host b 10.0.0.2\n"
+        "router r\n"
+        "link a r 100 1 16\n"
+        "link r b 100 1 16\n"
+        "route r 10.0.0.2/32 b\n";
+
+    const std::string model_text = topology +
+        "arrivals mmpp 100 1000 2 8 high\n"
+        "dest_model zipf 1.2\n"
+        "rate 10\n"
+        "source a 1\n"
+        "dest b 1\n"
+        "size 100 200\n";
+    const Scenario models = parse_scenario(model_text);
+    CHECK(models.traffic.arrival_model == ArrivalModel::MarkovModulatedPoisson);
+    CHECK_NEAR(models.traffic.mmpp.low_rate_pps, 100.0, 1e-12);
+    CHECK_NEAR(models.traffic.mmpp.high_rate_pps, 1000.0, 1e-12);
+    CHECK_NEAR(models.traffic.mmpp.q_low_to_high, 2.0, 1e-12);
+    CHECK_NEAR(models.traffic.mmpp.q_high_to_low, 8.0, 1e-12);
+    CHECK(models.traffic.mmpp.start_high);
+    CHECK(models.traffic.destination_model == DestinationModel::Zipf);
+    CHECK_NEAR(models.traffic.zipf_exponent, 1.2, 1e-12);
+
+    const std::string flow_text = topology +
+        "flow a b 3\n"
+        "rate 10\n"
+        "size 100 100\n";
+    const Scenario flows = parse_scenario(flow_text);
+    CHECK(flows.traffic.sources.empty());
+    CHECK(flows.traffic.destinations.empty());
+    CHECK_EQ(flows.traffic.flows.size(), std::size_t{1});
+    CHECK_EQ(flows.traffic.flows[0].src, 0);
+    CHECK_EQ(flows.traffic.flows[0].dst, 1);
+    CHECK_NEAR(flows.traffic.flows[0].weight, 3.0, 1e-12);
+
+    const std::string uniform_text = topology +
+        "dest_model uniform\n"
+        "rate 10\n"
+        "source a 1\n"
+        "dest b 1\n";
+    const Scenario uniform = parse_scenario(uniform_text);
+    CHECK(uniform.traffic.destination_model == DestinationModel::Uniform);
+}
+
+TEST_CASE(scenario_parser_rejects_bad_models_and_flows) {
+    const std::string topology =
+        "host a 10.0.0.1\n"
+        "host b 10.0.0.2\n"
+        "router r\n"
+        "link a r 100 1 16\n"
+        "link r b 100 1 16\n";
+
+    expect_scenario_error(topology + "dest_model weird\n", "unknown destination model");
+    expect_scenario_error(topology + "dest_model zipf\n", "requires an exponent");
+    expect_scenario_error(topology + "dest_model zipf -1\n", "non-negative");
+    expect_scenario_error(topology + "dest_model uniform 2\n", "takes no exponent");
+    expect_scenario_error(topology + "arrivals mmpp 100 1000 2 8\n", "usage");
+    expect_scenario_error(topology + "arrivals mmpp 0 1000 2 8 low\n", "positive");
+    expect_scenario_error(topology + "arrivals mmpp 100 1000 -1 8 low\n", "q_low_to_high");
+    expect_scenario_error(topology + "arrivals mmpp 100 1000 2 8 mid\n", "initial state");
+    expect_scenario_error(topology + "arrivals batch\n", "unknown arrival model");
+    expect_scenario_error(topology + "flow a r 1\n", "endpoint must be a host");
+    expect_scenario_error(topology + "flow a b -1\n", "weight");
+    expect_scenario_error(topology + "flow a b 0\n", "sum");
+}

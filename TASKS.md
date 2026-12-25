@@ -7,15 +7,15 @@
 | | 任务 01 《前缀 / Prefix》 | 任务 02 《数据包 Roguelike》 | 任务 03 《根 / Rooted》 |
 |---|---|---|---|
 | 目录 | `modules/01-prefix/` | `modules/02-packet-runner/` | `modules/03-rooted/` |
-| 状态 | **v1 已完成，可玩** | 规划中 | 规划中 |
+| 状态 | **v2 已完成，可玩** | 规划中 | 规划中 |
 | 类型 | 网络规划解谜 + 流量模拟（单机） | 单人 Roguelike 冒险 | 双人地址树博弈（先单机原型，后联机） |
 | 视角 | 网络管理员 | 一个数据包 | 自治系统运营者 |
 | 核心循环 | 看子网需求 → 分配 CIDR → 路由聚合 → 评分迭代 | 选下一跳 → 处理随机事件 → 到达/丢包 → 局外解锁 | 分裂前缀 → 占地址块 → 承接随机流量 → 对抗得分 |
 | “树”是什么 | 二叉前缀树：地址空间切分、LPM、路由聚合 | 随机网络拓扑 + 路由前缀树 | 棋盘本身：从 `/0` 开始分裂的地址树 |
-| 概率论怎么用 | 泊松流量、包大小分布、时延分位数、Monte Carlo 评估 | 事件概率、随机地图/掉落、重传与到达模型 | 随机流量需求、匹配与胜率统计 |
+| 概率论怎么用 | 泊松/MMPP 到达、Zipf 目的分布、置信区间、Wilson 区间、卡方检验 | 事件概率、随机地图/掉落、重传与到达模型 | 随机流量需求、匹配与胜率统计 |
 | 网络重点 | IPv4/CIDR/VLSM、LPM、路由聚合；后续 NAT/ACL/DNS/动态路由 | TTL、ICMP、TCP/UDP 行为、DNS、NAT 等协议的游戏化 | 前缀分配、路由聚合、路由泄漏；后续 TCP 联机同步 |
 | 是否联机 | 现阶段单机；联机放很后面 | 单机为主 | 联机是核心目标之一（回合制同步） |
-| 入口 | `prefix_plan.exe`、`prefix_sim.exe` | 待定（先终端版本） | 待定（先纸面/终端原型） |
+| 入口 | `prefix_plan.exe`、`prefix_sim.exe`、`prefix_lab.exe` | 待定（先终端版本） | 待定（先纸面/终端原型） |
 | 独立构建 | `modules/01-prefix/build.ps1` 或 `cmake -S modules/01-prefix -B build` | 占位 CMakeLists，暂无可执行目标 | 占位 CMakeLists，暂无可执行目标 |
 | 详细说明 | [`modules/01-prefix/README.md`](modules/01-prefix/README.md) | [`modules/02-packet-runner/README.md`](modules/02-packet-runner/README.md) | [`modules/03-rooted/README.md`](modules/03-rooted/README.md) |
 
@@ -36,6 +36,6 @@
 
 ## 建议推进顺序
 
-1. 任务 01：继续 v2（把规划接入模拟、丰富概率模型），或先稳定在 v1。
+1. 任务 01：v2 已完成（规划接入运营 + 概率模型/统计评估）；下一步做 v3 进阶协议机制或 v4 联机。
 2. 任务 02：等任务 01 的树/模拟经验足够后启动终端原型。
-3. 任务 03：先做纸面/终端博弈原型验证趣味性，最后再考虑联机。
+3. 任务 03：先做纸面/终端博弈原型验证趣味性，最后才考虑联机。

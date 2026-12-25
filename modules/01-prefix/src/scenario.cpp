@@ -206,6 +206,93 @@ Scenario parse_scenario(std::string_view text) {
                 } else {
                     scenario.traffic.destinations.push_back(entry);
                 }
+            } else if (command == "flow") {
+                if (tokens.size() != 4) {
+                    fail(line_number, "usage: flow <src_host> <dst_host> <weight>");
+                }
+                const int src = scenario.topology.find_node(tokens[1]);
+                const int dst = scenario.topology.find_node(tokens[2]);
+                if (src < 0 || dst < 0) {
+                    fail(line_number, "flow references unknown host");
+                }
+                if (scenario.topology.node(src).kind != NodeKind::Host ||
+                    scenario.topology.node(dst).kind != NodeKind::Host) {
+                    fail(line_number, "flow endpoint must be a host");
+                }
+                double weight = 0.0;
+                if (!parse_double_strict(tokens[3], weight) || weight < 0.0) {
+                    fail(line_number, "flow weight must be a non-negative number");
+                }
+                scenario.traffic.flows.push_back(TrafficFlow{src, dst, weight});
+            } else if (command == "dest_model") {
+                if (tokens.size() < 2 || tokens.size() > 3) {
+                    fail(line_number, "usage: dest_model weighted|uniform|zipf [exponent]");
+                }
+                if (tokens[1] == "weighted") {
+                    if (tokens.size() != 2) {
+                        fail(line_number, "dest_model weighted takes no exponent");
+                    }
+                    scenario.traffic.destination_model = DestinationModel::Weighted;
+                } else if (tokens[1] == "uniform") {
+                    if (tokens.size() != 2) {
+                        fail(line_number, "dest_model uniform takes no exponent");
+                    }
+                    scenario.traffic.destination_model = DestinationModel::Uniform;
+                } else if (tokens[1] == "zipf") {
+                    if (tokens.size() != 3) {
+                        fail(line_number, "dest_model zipf requires an exponent");
+                    }
+                    double exponent = 0.0;
+                    if (!parse_double_strict(tokens[2], exponent) || exponent < 0.0) {
+                        fail(line_number, "Zipf exponent must be a non-negative number");
+                    }
+                    scenario.traffic.destination_model = DestinationModel::Zipf;
+                    scenario.traffic.zipf_exponent = exponent;
+                } else {
+                    fail(line_number, "unknown destination model: " + std::string(tokens[1]));
+                }
+            } else if (command == "arrivals") {
+                if (tokens.size() < 2) {
+                    fail(line_number, "usage: arrivals poisson | arrivals mmpp ...");
+                }
+                if (tokens[1] == "poisson") {
+                    if (tokens.size() != 2) {
+                        fail(line_number, "usage: arrivals poisson");
+                    }
+                    scenario.traffic.arrival_model = ArrivalModel::Poisson;
+                } else if (tokens[1] == "mmpp") {
+                    if (tokens.size() != 7) {
+                        fail(line_number,
+                             "usage: arrivals mmpp <low_pps> <high_pps> <q_low_to_high> <q_high_to_low> <low|high>");
+                    }
+                    double low_rate = 0.0;
+                    double high_rate = 0.0;
+                    double q_low_to_high = 0.0;
+                    double q_high_to_low = 0.0;
+                    if (!parse_double_strict(tokens[2], low_rate) || !(low_rate > 0.0) ||
+                        !parse_double_strict(tokens[3], high_rate) || !(high_rate > 0.0)) {
+                        fail(line_number, "MMPP rates must be positive numbers");
+                    }
+                    if (!parse_double_strict(tokens[4], q_low_to_high) || q_low_to_high < 0.0) {
+                        fail(line_number, "MMPP q_low_to_high must be a non-negative number");
+                    }
+                    if (!parse_double_strict(tokens[5], q_high_to_low) || q_high_to_low < 0.0) {
+                        fail(line_number, "MMPP q_high_to_low must be a non-negative number");
+                    }
+                    bool start_high = false;
+                    if (tokens[6] == "low") {
+                        start_high = false;
+                    } else if (tokens[6] == "high") {
+                        start_high = true;
+                    } else {
+                        fail(line_number, "MMPP initial state must be 'low' or 'high'");
+                    }
+                    scenario.traffic.arrival_model = ArrivalModel::MarkovModulatedPoisson;
+                    scenario.traffic.mmpp =
+                        MmppConfig{low_rate, high_rate, q_low_to_high, q_high_to_low, start_high};
+                } else {
+                    fail(line_number, "unknown arrival model: " + std::string(tokens[1]));
+                }
             } else if (command == "size") {
                 if (tokens.size() != 3) {
                     fail(line_number, "usage: size <min_bytes> <max_bytes>");
@@ -227,6 +314,17 @@ Scenario parse_scenario(std::string_view text) {
             break;
         }
         position = newline + 1;
+    }
+
+    if (!scenario.traffic.flows.empty()) {
+        double flow_sum = 0.0;
+        for (const TrafficFlow& flow : scenario.traffic.flows) {
+            flow_sum += flow.weight;
+        }
+        if (!(flow_sum > 0.0)) {
+            throw ScenarioError("flow weights must sum to a positive value");
+        }
+        return scenario;
     }
 
     if (scenario.traffic.sources.empty()) {

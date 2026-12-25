@@ -1,7 +1,10 @@
 #include "prefix/level.hpp"
+#include "prefix/operations.hpp"
 #include "prefix/vlsm.hpp"
 
+#include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <iomanip>
 #include <iostream>
 #include <optional>
@@ -45,10 +48,29 @@ void print_help() {
               << "  unalloc <subnet>      remove an allocation\n"
               << "  auto                  let the VLSM solver fill an optimal plan\n"
               << "  tree                  draw allocated prefixes as a binary prefix tree\n"
-              << "  submit                validate and score the current plan\n"
+              << "  run                   run the operations simulation (if the level has one)\n"
+              << "  submit                validate, score and run operations if configured\n"
               << "  reset                 clear all allocations\n"
               << "  help                  show this help\n"
               << "  quit                  exit\n";
+}
+
+void print_operations_summary(const prefix::Level& level) {
+    const prefix::OperationsConfig& ops = level.operations;
+    if (!ops.enabled) {
+        return;
+    }
+    std::cout << "\nOperations: " << ops.routers.size() << " routers, " << ops.router_links.size()
+              << " router links, " << ops.attachments.size() << " attachments, " << ops.flows.size()
+              << " flows, ";
+    if (ops.arrival_model == prefix::ArrivalModel::Poisson) {
+        std::cout << "rate=" << ops.rate_pps << " pps";
+    } else {
+        std::cout << "arrivals=mmpp(" << ops.mmpp.low_rate_pps << ".." << ops.mmpp.high_rate_pps
+                  << " pps)";
+    }
+    std::cout << ", target p95=" << ops.target_p95_ms << " ms, packets=" << ops.default_packets
+              << ", seed=" << ops.default_seed << "\n";
 }
 
 void print_table(const PlanState& state) {
@@ -102,6 +124,7 @@ void print_table(const PlanState& state) {
                   << std::setw(7) << usable << std::setw(7) << addresses << std::setw(7) << waste
                   << "  " << std::left << status << "\n";
     }
+    print_operations_summary(level);
 }
 
 void print_report(const PlanState& state) {
@@ -110,14 +133,52 @@ void print_report(const PlanState& state) {
     std::cout << prefix::format_score(prefix::score_plan(state.level, state.allocations()));
 }
 
+void print_operations(const PlanState& state, const prefix::OperationsOptions& options) {
+    const prefix::OperationsReport report =
+        prefix::evaluate_operations(state.level, state.allocations(), options);
+    std::cout << "\n" << prefix::format_operations_report(report);
+}
+
 void print_usage(const char* program) {
     std::cout << "Usage: " << program << " [level-file] [options]\n"
               << "\n"
               << "Options:\n"
-              << "  --auto    solve the level, print the report and exit\n"
-              << "  --help    show this help\n"
+              << "  --auto           solve the level, print the report and exit\n"
+              << "  --packets <N>    operations simulation packet count (overrides level default)\n"
+              << "  --seed <N>       operations simulation RNG seed (overrides level default)\n"
+              << "  --rate <pps>     override Poisson arrival rate for operations\n"
+              << "  --help           show this help\n"
               << "\n"
-              << "Without a level file the built-in vlsm-101 level is used.\n";
+              << "Without a level file the built-in vlsm-101 planning level is used.\n"
+              << "Use levels\\branch-office.net for a level with planning + operations.\n";
+}
+
+bool parse_u64(const std::string& text, std::uint64_t& out) {
+    try {
+        std::size_t pos = 0;
+        const unsigned long long value = std::stoull(text, &pos, 10);
+        if (pos != text.size()) {
+            return false;
+        }
+        out = static_cast<std::uint64_t>(value);
+        return true;
+    } catch (const std::exception&) {
+        return false;
+    }
+}
+
+bool parse_positive_double(const std::string& text, double& out) {
+    try {
+        std::size_t pos = 0;
+        const double value = std::stod(text, &pos);
+        if (pos != text.size() || !std::isfinite(value) || !(value > 0.0)) {
+            return false;
+        }
+        out = value;
+        return true;
+    } catch (const std::exception&) {
+        return false;
+    }
 }
 
 } // namespace
@@ -125,6 +186,7 @@ void print_usage(const char* program) {
 int main(int argc, char** argv) {
     bool auto_mode = false;
     std::optional<std::string> level_path;
+    prefix::OperationsOptions operations_options;
 
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
@@ -134,6 +196,27 @@ int main(int argc, char** argv) {
         }
         if (arg == "--auto") {
             auto_mode = true;
+        } else if (arg == "--packets") {
+            std::uint64_t value = 0;
+            if (i + 1 >= argc || !parse_u64(argv[++i], value) || value == 0) {
+                std::cerr << "error: --packets requires a positive integer\n";
+                return 2;
+            }
+            operations_options.packets = value;
+        } else if (arg == "--seed") {
+            std::uint64_t value = 0;
+            if (i + 1 >= argc || !parse_u64(argv[++i], value)) {
+                std::cerr << "error: --seed requires a non-negative integer\n";
+                return 2;
+            }
+            operations_options.seed = value;
+        } else if (arg == "--rate") {
+            double value = 0.0;
+            if (i + 1 >= argc || !parse_positive_double(argv[++i], value)) {
+                std::cerr << "error: --rate requires a positive number\n";
+                return 2;
+            }
+            operations_options.rate_override_pps = value;
         } else if (!arg.empty() && arg[0] == '-') {
             std::cerr << "error: unknown option " << arg << "\n";
             print_usage(argv[0]);
@@ -167,10 +250,13 @@ int main(int argc, char** argv) {
             state.chosen[i] = solution.allocations[i].prefix;
         }
         print_report(state);
+        if (level.operations.enabled) {
+            print_operations(state, operations_options);
+        }
         return 0;
     }
 
-    std::cout << "== Prefix / 前缀 — VLSM planner (v1) ==\n"
+    std::cout << "== Prefix / 前缀 — VLSM planner (v2) ==\n"
               << "Type 'help' for commands.\n\n";
     print_table(state);
 
@@ -196,12 +282,28 @@ int main(int argc, char** argv) {
         } else if (command == "submit" || command == "check") {
             print_report(state);
             const prefix::PlanScore score = prefix::score_plan(level, state.allocations());
-            if (score.valid && score.stars == 3) {
-                std::cout << "Perfect plan!\n";
-            } else if (score.valid) {
-                std::cout << "Plan valid. Reduce extra waste or aggregate more routes for 3 stars.\n";
-            } else {
+            if (!score.valid) {
                 std::cout << "Plan is not complete or not valid yet.\n";
+            } else if (level.operations.enabled) {
+                const prefix::OperationsReport report =
+                    prefix::evaluate_operations(level, state.allocations(), operations_options);
+                std::cout << "\n" << prefix::format_operations_report(report);
+                if (report.valid_plan && report.stars == 3) {
+                    std::cout << "Perfect plan!\n";
+                } else if (report.valid_plan) {
+                    std::cout << "Plan valid. Improve planning or operations for 3 stars.\n";
+                }
+            } else if (score.stars == 3) {
+                std::cout << "Perfect plan!\n";
+            } else {
+                std::cout << "Plan valid. Reduce extra waste or aggregate more routes for 3 stars.\n";
+            }
+        } else if (command == "run") {
+            if (!level.operations.enabled) {
+                std::cout << "this level has no operations config\n";
+            } else {
+                print_table(state);
+                print_operations(state, operations_options);
             }
         } else if (command == "auto") {
             const prefix::VlsmSolution solution = prefix::solve_vlsm(level);
@@ -214,6 +316,10 @@ int main(int argc, char** argv) {
                 std::cout << "solver filled " << solution.allocations.size() << " subnets ("
                           << solution.allocated_addresses << " addresses, "
                           << solution.aggregated_routes << " aggregated routes)\n";
+                print_report(state);
+                if (level.operations.enabled) {
+                    print_operations(state, operations_options);
+                }
             }
         } else if (command == "alloc") {
             std::string name;

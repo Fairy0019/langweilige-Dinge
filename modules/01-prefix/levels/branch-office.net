@@ -1,0 +1,37 @@
+# branch-office: plan the address space, then operate the network.
+# Topology:
+#   r1 --(10 Mbps, 5 ms)-- r2
+#   r1: hq, branch-a
+#   r2: branch-b, dmz, guest, wan-link
+name branch-office
+
+base 192.168.0.0/22
+
+subnet hq 200
+subnet branch-a 100
+subnet branch-b 100
+subnet dmz 25
+subnet guest 10
+subnet wan-link 2
+
+# --- operations section ---
+router r1
+router r2
+routerlink r1 r2 10 5 16
+
+attach hq r1 100 1 32
+attach branch-a r1 100 1 32
+attach branch-b r2 100 1 32
+attach dmz r2 100 1 32
+attach guest r2 100 1 32
+attach wan-link r2 100 1 32
+
+flow hq branch-b 3
+flow branch-a dmz 2
+flow guest branch-a 1
+
+rate 1200
+size 64 1500
+target_p95 20
+packets 1000
+seed 42

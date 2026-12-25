@@ -72,10 +72,31 @@ void print_scenario(const prefix::Scenario& scenario) {
                   << prefix::format_prefix(route.prefix) << " -> "
                   << scenario.topology.node(route.next_hop).name << "\n";
     }
-    std::cout << "traffic rate=" << scenario.traffic.rate_pps << " pps, size="
-              << scenario.traffic.min_size_bytes << ".." << scenario.traffic.max_size_bytes
-              << " bytes\n";
-    std::cout << "---\n";
+    const prefix::TrafficProfile& traffic = scenario.traffic;
+    if (traffic.arrival_model == prefix::ArrivalModel::Poisson) {
+        std::cout << "traffic arrivals=poisson rate=" << traffic.rate_pps << " pps";
+    } else {
+        std::cout << "traffic arrivals=mmpp low=" << traffic.mmpp.low_rate_pps << " pps high="
+                  << traffic.mmpp.high_rate_pps << " pps q_low_to_high=" << traffic.mmpp.q_low_to_high
+                  << "/s q_high_to_low=" << traffic.mmpp.q_high_to_low << "/s start="
+                  << (traffic.mmpp.start_high ? "high" : "low");
+    }
+    std::cout << ", size=" << traffic.min_size_bytes << ".." << traffic.max_size_bytes << " bytes";
+    if (traffic.flows.empty()) {
+        const char* model = "weighted";
+        if (traffic.destination_model == prefix::DestinationModel::Uniform) {
+            model = "uniform";
+        } else if (traffic.destination_model == prefix::DestinationModel::Zipf) {
+            model = "zipf";
+        }
+        std::cout << ", dest_model=" << model;
+        if (traffic.destination_model == prefix::DestinationModel::Zipf) {
+            std::cout << "(" << traffic.zipf_exponent << ")";
+        }
+    } else {
+        std::cout << ", flows=" << traffic.flows.size();
+    }
+    std::cout << "\n---\n";
 }
 
 } // namespace
@@ -132,8 +153,13 @@ int main(int argc, char** argv) {
         const double rate = options.rate_override_pps > 0.0 ? options.rate_override_pps
                                                             : scenario.traffic.rate_pps;
         std::cout << "Scenario   : " << scenario.name << "\n";
-        std::cout << "Packets    : " << options.packets << " (seed=" << options.seed
-                  << ", rate=" << std::fixed << std::setprecision(1) << rate << " pps)\n";
+        std::cout << "Packets    : " << options.packets << " (seed=" << options.seed;
+        if (scenario.traffic.arrival_model == prefix::ArrivalModel::Poisson) {
+            std::cout << ", rate=" << std::fixed << std::setprecision(1) << rate << " pps";
+        } else {
+            std::cout << ", arrivals=mmpp";
+        }
+        std::cout << ")\n";
         std::cout << prefix::format_stats(result.stats);
         std::cout << "Simulated  : " << std::fixed << std::setprecision(2)
                   << result.simulated_until_ms << " ms\n";

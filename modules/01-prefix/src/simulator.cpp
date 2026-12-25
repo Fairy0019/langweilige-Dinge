@@ -147,6 +147,9 @@ private:
     static TrafficProfile make_profile(const Scenario& scenario, const SimulationOptions& options) {
         TrafficProfile profile = scenario.traffic;
         if (options.rate_override_pps > 0.0) {
+            if (profile.arrival_model == ArrivalModel::MarkovModulatedPoisson) {
+                throw std::invalid_argument("rate override is not supported for MMPP arrivals");
+            }
             profile.rate_pps = options.rate_override_pps;
         }
         return profile;

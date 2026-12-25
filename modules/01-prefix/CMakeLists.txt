@@ -18,6 +18,7 @@ add_library(prefix_core STATIC
     src/simulator.cpp
     src/level.cpp
     src/vlsm.cpp
+    src/operations.cpp
 )
 
 target_include_directories(prefix_core PUBLIC include)
@@ -40,6 +41,10 @@ add_executable(prefix_plan src/plan_main.cpp)
 target_link_libraries(prefix_plan PRIVATE prefix_core)
 prefix_set_warnings(prefix_plan)
 
+add_executable(prefix_lab src/lab_main.cpp)
+target_link_libraries(prefix_lab PRIVATE prefix_core)
+prefix_set_warnings(prefix_lab)
+
 add_executable(prefix_tests
     tests/test_main.cpp
     tests/test_ip.cpp
@@ -49,6 +54,8 @@ add_executable(prefix_tests
     tests/test_simulator.cpp
     tests/test_level.cpp
     tests/test_vlsm.cpp
+    tests/test_probability.cpp
+    tests/test_operations.cpp
 )
 target_link_libraries(prefix_tests PRIVATE prefix_core)
 target_include_directories(prefix_tests PRIVATE tests)

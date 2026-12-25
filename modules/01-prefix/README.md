@@ -1,10 +1,14 @@
 # 任务 01：《前缀 / Prefix》
 
-> 网络规划解谜 + 流量模拟（单机）。当前状态：**v1 已完成，可玩**。
+> 网络规划解谜 + 概率流量模拟 + 运营评分（单机）。当前状态：**v2 已完成，可玩**。
 >
 > 这是三个独立任务中的任务 01；任务区分与边界见仓库根 [`TASKS.md`](../../TASKS.md)，里程碑见 [`ROADMAP.md`](ROADMAP.md)。
 
-**定位**：写一个网络管理员的小游戏/模拟器。v1 是 VLSM 子网规划解谜：给定地址块和子网主机需求，在二叉前缀树上切分地址空间，按地址浪费和路由聚合评分。v0 是概率流量模拟核心：排列前缀树转发、FIFO 队列、时延和丢包统计。
+**定位**：写一个网络管理员的小游戏/模拟器。
+
+- **v1**：VLSM 子网规划解谜——给定地址块和子网主机需求，在二叉前缀树上切分地址空间，按地址浪费和路由聚合评分。
+- **v2**：把规划接入运营——自动生成主机、链路、路由表和流量，跑概率流量模拟，综合评分；新增 Zipf / 均匀目的分布、flow 抽样、两状态 MMPP 突发流量、置信区间、卡方检验和概率实验 CLI。
+- **v0**：无头模拟核心——前缀树最长前缀匹配、FIFO 队列、串行化/传播时延、丢包分类与时延统计。
 
 **不包含**：Roguelike 随机地图/掉落（任务 02）、双人地址树对战（任务 03）。
 
@@ -13,10 +17,10 @@
 在仓库根目录执行：
 
 ```powershell
-# 构建 + 跑测试
+# 构建 + 跑测试（52 个）
 powershell -ExecutionPolicy Bypass -File modules\01-prefix\build.ps1
 
-# 构建 + 跑测试 + 自动求解 VLSM 关卡
+# 构建 + 跑测试 + 自动求解 vlsm-101 规划关卡
 powershell -ExecutionPolicy Bypass -File modules\01-prefix\build.ps1 -Plan
 
 # 构建 + 跑测试 + 运行流量模拟演示
@@ -25,18 +29,126 @@ powershell -ExecutionPolicy Bypass -File modules\01-prefix\build.ps1 -Run
 
 脚本等价于在 `modules/01-prefix/` 下独立配置 CMake（也可以用 `cmake -S modules\01-prefix -B modules\01-prefix\build` 手动构建）。构建产物：
 
-- `modules/01-prefix/build/Release/prefix_plan.exe`
-- `modules/01-prefix/build/Release/prefix_sim.exe`
-- `modules/01-prefix/build/Release/prefix_tests.exe`
+- `modules/01-prefix/build/Release/prefix_plan.exe` — v1 规划 + v2 运营终端游戏
+- `modules/01-prefix/build/Release/prefix_sim.exe` — v0/v2 场景模拟器
+- `modules/01-prefix/build/Release/prefix_lab.exe` — v2 概率实验工具
+- `modules/01-prefix/build/Release/prefix_tests.exe` — 52 个单元测试
+
+## v2：运营模式与概率评估
+
+### 运营关卡 `levels/branch-office.net`
+
+它在 `vlsm-101` 的基础上增加 operations 段：两台路由器、路由器间 10 Mbps 瓶颈链路、六个子网接入、三条 flow 和 20 ms 的 p95 目标。
+
+```powershell
+# 自动求解 + 运营模拟 + 综合评分
+modules\01-prefix\build\Release\prefix_plan.exe modules\01-prefix\levels\branch-office.net --auto
+
+# 交互模式；命令新增 run（单独重跑运营模拟），submit 会自动跑运营模拟
+modules\01-prefix\build\Release\prefix_plan.exe modules\01-prefix\levels\branch-office.net
+
+# 覆盖关卡默认发包参数（仅 operations 模拟）
+modules\01-prefix\build\Release\prefix_plan.exe modules\01-prefix\levels\branch-office.net --auto --packets 5000 --seed 7 --rate 1000
+```
+
+`--auto` 运营部分输出：
+
+```text
+== Operations ==
+Network    : 2 routers, 6 hosts, 12 routes
+Packets    : 1000 (seed=42, rate=1200.0 pps)
+Delivered  : 1000 / 1000 (100.00%)
+Dropped    : 0 (no_route=0, ttl_expired=0, queue_full=0, no_link=0)
+Latency ms : min=7.062 avg=8.219 stddev=0.828 p50=8.073 p95=9.856 p99=10.951 max=12.320
+Hops       : avg=3.000
+Latency CI : 95% CI for mean = [8.167, 8.270] ms (n=1000)
+Delivery CI: 95% Wilson CI = [99.617%, 100.000%]
+Target p95 : 20.0 ms
+Ops score  : 100.0/100 (delivery rate * latency factor)
+Plan score : 100/100 (3/3 planning stars)
+Total      : 100.0/100  *** (3/3 stars)
+```
+
+运营评分规则：
+
+```text
+operations_score = 100 * delivery_rate * min(1, target_p95 / p95)
+total_score      = 0.4 * planning_score + 0.6 * operations_score
+3 星：规划 3 星且总分 >= 90
+2 星：规划至少 2 星且总分 >= 70
+1 星：其余合法方案
+```
+
+operations 配置（写在关卡文件里，`subnet`/`router` 必须先声明）：
+
+```text
+router r1
+router r2
+routerlink r1 r2 10 5 16          # 路由器间链路：带宽 Mbps、时延 ms、队列容量
+attach hq r1 100 1 32             # 子网 <-> 路由器访问链路
+flow hq branch-b 3                # 源子网 -> 目的子网，权重
+rate 1200                         # 泊松到达率；或 arrivals mmpp ...
+size 64 1500
+target_p95 20
+packets 1000
+seed 42
+```
+
+`build_operations_scenario` 会为每个子网生成一个代表主机（IP 取分配前缀内第一个可用地址），按路由器图上的 Dijkstra 最短时延路径自动生成每台路由器的路由表（下一跳为第一跳路由器，本地子网直接指向主机），再用 flow 作为流量矩阵交给模拟器。
+
+### 概率流量模型（`prefix_sim` 与场景文件）
+
+新增场景命令：
+
+```text
+arrivals poisson                         # 默认，速率来自 rate 行
+arrivals mmpp <low> <high> <q_lh> <q_hl> <low|high>   # 两状态连续时间 MMPP
+dest_model weighted                      # 默认，用 dest 的显式权重
+dest_model uniform                       # 目的等概率
+dest_model zipf <exponent>               # 按 dest 声明顺序做 Zipf 排名
+flow <src_host> <dst_host> <weight>      # 显式 flow 矩阵；存在时忽略 source/dest 权重
+```
+
+- **Zipf**：权重 `1 / rank^exponent`，`rank` 从 1 开始。
+- **MMPP**：状态按速率 `q_low_to_high` / `q_high_to_low` 切换，平稳高状态占比 `q_lh / (q_lh + q_hl)`，长期平均速率 `pi_low*low + pi_high*high`；`--rate` 覆盖只适用于泊松到达。
+- **统计输出**：`Latency CI`（均值 95% 正态近似区间）和 `Delivery CI`（95% Wilson 区间）。
+
+Zipf + MMPP 演示场景 `scenarios/zipf-burst.net`：
+
+```powershell
+modules\01-prefix\build\Release\prefix_sim.exe modules\01-prefix\scenarios\zipf-burst.net --packets 3000 --seed 42
+```
+
+```text
+Delivered  : 2326 / 3000 (77.53%)
+Dropped    : 674 (no_route=0, ttl_expired=0, queue_full=674, no_link=0)
+Latency ms : min=7.063 avg=12.396 stddev=4.673 p50=9.798 p95=19.455 p99=20.262 max=20.919
+Latency CI : 95% CI for mean = [12.206, 12.586] ms (n=2326)
+Delivery CI: 95% Wilson CI = [76.005%, 78.991%]
+```
+
+### 概率实验工具 `prefix_lab`
+
+```powershell
+# MMPP：解析平均速率 vs 模拟平均速率
+modules\01-prefix\build\Release\prefix_lab.exe mmpp 100 1000 2 8 200000 99
+
+# 卡方均匀性检验
+modules\01-prefix\build\Release\prefix_lab.exe chi-square 10 10000 42
+
+# Zipf：理论权重 vs 经验频率
+modules\01-prefix\build\Release\prefix_lab.exe zipf 1.0 4 100000 7
+```
+
+原理与自测题见 [`docs/notes/01-prefix-v2.md`](docs/notes/01-prefix-v2.md)。
 
 ## v1：VLSM 规划终端游戏 `prefix_plan`
 
-```powershell
-# 交互模式（默认使用内置 vlsm-101 关卡）
-modules\01-prefix\build\Release\prefix_plan.exe
+纯规划关卡（默认内置 `vlsm-101` 或 `levels/vlsm-101.net`）：
 
-# 读取关卡文件并直接看自动求解结果
-modules\01-prefix\build\Release\prefix_plan.exe modules\01-prefix\levels\vlsm-101.net --auto
+```powershell
+modules\01-prefix\build\Release\prefix_plan.exe          # 交互模式
+modules\01-prefix\build\Release\prefix_plan.exe --auto   # 自动求解并打分
 ```
 
 交互命令：
@@ -47,12 +159,13 @@ alloc <subnet> <cidr> allocate a prefix, e.g. alloc hq 192.168.0.0/24
 unalloc <subnet>      remove an allocation
 auto                  let the VLSM solver fill an optimal plan
 tree                  draw allocated prefixes as a binary prefix tree
-submit                validate and score the current plan
+run                   run the operations simulation (if configured)
+submit                validate, score and run operations if configured
 reset                 clear all allocations
 help / quit
 ```
 
-`--auto` 输出示例：
+`vlsm-101` 自动求解结果：
 
 ```text
 #   Subnet          Need  Allocated            Usable  Addrs  Waste  Status
@@ -63,18 +176,6 @@ help / quit
 5   guest             10  192.168.2.32/28          14     16      6  ok
 6   wan-link           2  192.168.2.48/31           2      2      0  ok
 
-192.168.0.0/22
-|-- 192.168.0.0/23  [aggregated route]
-|   |-- 192.168.0.0/24  hq
-|   `-- 192.168.1.0/24
-|       |-- 192.168.1.0/25  branch-a
-|       `-- 192.168.1.128/25  branch-b
-`-- 192.168.2.0/26
-    |-- 192.168.2.0/27  dmz
-    `-- 192.168.2.32/27
-        |-- 192.168.2.32/28  guest
-        `-- 192.168.2.48/31  wan-link
-
 Valid      : yes
 Required   : 437 hosts
 Allocated  : 562 addresses (optimal 562)
@@ -83,28 +184,17 @@ Routes     : 4 after aggregation (optimal 4)
 Score      : 100/100  *** (3/3 stars)
 ```
 
-关卡文件格式（`levels/vlsm-101.net`）：
+规则：
 
-```text
-name vlsm-101
-base 192.168.0.0/22       # 可分配的地址块
-subnet hq 200             # 子网名 + 需要的主机数
-subnet branch-a 100
-```
-
-规则与评分：
-
-- 可用主机数：`/0../30` 为 `2^(32-len) - 2`，`/31` 为 2（RFC 3021 点对点），`/32` 为 1。
+- 可用主机数：`/0../30` 为 `2^(32-len) - 2`，`/31` 为 2（RFC 3021），`/32` 为 1。
+- VLSM 求解：按块大小从大到小、从基地址块起点顺序打包（首次适应递减）。
 - 校验：子网缺失/重复/未知、前缀越界、容量不足、前缀重叠。
 - 路由聚合：兄弟前缀逐层合并，统计聚合后的路由条数。
-- 综合分：`70 * min(1, 最优分配/你的分配) + 30 * min(1, 最优路由数/你的聚合路由数)`。
-- 3 星：零额外浪费且路由数不高于最优；2 星：额外浪费不超过最优分配的 25%；否则 1 星。
+- 规划分：`70 * min(1, 最优分配/你的分配) + 30 * min(1, 最优路由数/你的聚合路由数)`；3 星要求零额外浪费且路由数不高于最优。
 
 原理与自测题见 [`docs/notes/01-prefix-v1.md`](docs/notes/01-prefix-v1.md)。
 
 ## v0：无头网络模拟器 `prefix_sim`
-
-读取场景文件（或内置 `demo-office`），按泊松过程发包，逐跳模拟路由器的**最长前缀匹配**、链路**串行化 + 传播时延**、FIFO 队列与丢包，输出送达率、丢包原因、时延分位数等统计。
 
 ```powershell
 modules\01-prefix\build\Release\prefix_sim.exe --show
@@ -121,6 +211,8 @@ Delivered  : 1990 / 2000 (99.50%)
 Dropped    : 10 (no_route=0, ttl_expired=0, queue_full=10, no_link=0)
 Latency ms : min=7.071 avg=10.358 stddev=2.757 p50=9.347 p95=16.213 p99=17.693 max=19.350
 Hops       : avg=3.000
+Latency CI : 95% CI for mean = [10.237, 10.479] ms (n=1990)
+Delivery CI: 95% Wilson CI = [99.082%, 99.728%]
 Simulated  : 1444.40 ms
 ```
 
@@ -153,10 +245,15 @@ modules/01-prefix/
 ├── ROADMAP.md              # 任务 01 里程碑
 ├── docs/notes/
 │   ├── 01-prefix-v0.md     # 地址树、事件模拟、泊松流量
-│   └── 01-prefix-v1.md     # VLSM、路由聚合、评分
-├── include/prefix/         # 头文件（ip, trie, heap, ring buffer, topology, ...）
-├── src/                    # 核心库 + prefix_sim / prefix_plan 入口
-├── tests/                  # 33 个单元测试 + 轻量断言框架
-├── levels/vlsm-101.net     # v1 关卡
-└── scenarios/demo-office.net  # v0 场景
+│   ├── 01-prefix-v1.md     # VLSM、路由聚合、评分
+│   └── 01-prefix-v2.md     # 运营模式、Zipf/MMPP、置信区间、卡方
+├── include/prefix/         # 头文件（ip, trie, heap, ring buffer, topology, routing, traffic, stats, scenario, simulator, level, vlsm, operations）
+├── src/                    # 核心库 + prefix_sim / prefix_plan / prefix_lab 入口
+├── tests/                  # 52 个单元测试 + 轻量断言框架
+├── levels/
+│   ├── vlsm-101.net        # 纯规划关卡
+│   └── branch-office.net   # 规划 + 运营关卡
+└── scenarios/
+    ├── demo-office.net     # 泊松 + 加权目的
+    └── zipf-burst.net      # MMPP + Zipf 目的
 ```

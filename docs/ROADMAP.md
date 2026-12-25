@@ -4,7 +4,7 @@
 
 | 任务 | 路线图 | 当前状态 |
 |---|---|---|
-| 01 《前缀 / Prefix》 | [`modules/01-prefix/ROADMAP.md`](../modules/01-prefix/ROADMAP.md) | v1 已完成（模拟核心 + VLSM 规划终端游戏） |
+| 01 《前缀 / Prefix》 | [`modules/01-prefix/ROADMAP.md`](../modules/01-prefix/ROADMAP.md) | v2 已完成（规划 + 运营 + 概率评估） |
 | 02 《数据包 Roguelike》 | [`modules/02-packet-runner/ROADMAP.md`](../modules/02-packet-runner/ROADMAP.md) | 规划中 |
 | 03 《根 / Rooted》 | [`modules/03-rooted/ROADMAP.md`](../modules/03-rooted/ROADMAP.md) | 规划中 |
 
