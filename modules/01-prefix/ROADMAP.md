@@ -1,6 +1,6 @@
 # 任务 01 路线图：《前缀 / Prefix》
 
-**一句话**：在二叉前缀树上切分地址空间（VLSM），再按概率流量模型运营网络，按送达率、时延、地址浪费和路由复杂度综合评分。
+**一句话**：在二叉前缀树上切分地址空间（VLSM），按概率流量模型运营网络（ACL、RIP/OSPF 动态路由），再用 DNS 域名树和 CDN LRU 缓存等机制扩展，按送达率、时延、地址浪费和路由复杂度综合评分。
 
 > 本路线图只属于任务 01。其他任务见仓库根 [`TASKS.md`](../../TASKS.md)。
 
@@ -31,27 +31,28 @@
   - [x] 卡方检验 RNG 均匀性（`prefix_lab chi-square`，单元测试）
   - [x] 种子关卡：`packets`/`seed` 可写在关卡文件并用 CLI 覆盖，运行可复现
   - [ ] 关卡列表菜单、Monte Carlo 自动调平衡（留到后续）
-- [ ] **v3 进阶协议机制**（挑 2–3 个）
-  - [ ] NAT / ACL 防火墙
-  - [ ] DNS 域名树
-  - [ ] VLAN / STP（并查集 + 生成树）
-  - [ ] 动态路由：RIP（距离向量）/ OSPF（链路状态，Dijkstra）
-  - [ ] IPv6（128 位前缀树）
-  - [ ] CDN 缓存（LRU：哈希表 + 双向链表）与命中率
+- [ ] **v3 进阶协议机制**（已落地 ACL / RIP+OSPF / DNS / CDN LRU；NAT、VLAN/STP、IPv6 留后续）
+  - [x] ACL 防火墙（场景 `acl` 规则、首匹配生效、默认 permit、`acl_denied` 丢包统计、`scenarios/acl-demo.net`）
+  - [ ] NAT（地址/端口转换与转换表，留后续）
+  - [x] DNS 域名树（`DomainTree<T>`、大小写/结尾点归一化、精确 + 通配符解析、`prefix_lab dns`）
+  - [ ] VLAN / STP（并查集 + 生成树，留后续）
+  - [x] 动态路由：RIP（跳数，同步 Bellman-Ford，最大 15 跳）/ OSPF（时延，Dijkstra），接入运营关卡 `routing ospf|rip`
+  - [ ] IPv6（128 位前缀树，留后续）
+  - [x] CDN 缓存（LRU：哈希表 + 双向链表）与 Zipf 命中率实验（`LruCache`、`prefix_lab cdn`）
 - [ ] **v4 联机**
   - [ ] 真 socket 编程：TCP 粘包/拆包、长度前缀协议、序列化
   - [ ] 房间/对战或排行榜服务端、心跳、断线重连、权威服务端
   - [ ] 回合同步与重放
 
-当前测试数：52 个（v0 的 19 个 + v1 的 14 个 + v2 的 19 个）。
+当前测试数：71 个（v0 的 19 个 + v1 的 14 个 + v2 的 19 个 + v3 的 19 个）。
 
 ## 三科映射
 
 | 学科 | 落点 |
 |---|---|
-| 数据结构 | 二叉前缀树 / Patricia 树、二叉堆、环形缓冲区、图、并查集、哈希表、LRU、布隆过滤器 |
-| 概率论 | 泊松过程、指数分布、离散加权分布、均匀分布、期望/方差/分位数、大数定律、中心极限定理、置信区间、卡方检验、马尔可夫链、排队论 |
-| 计算机网络 | IPv4/CIDR/VLSM、ARP/MAC、VLAN/STP、路由表与 LPM、RIP/OSPF/BGP 思想、TTL/ICMP、TCP/UDP、DNS、DHCP/NAT、ACL、IPv6、socket 编程 |
+| 数据结构 | 二叉前缀树 / Patricia 树、二叉堆、环形缓冲区、图、字典树（DNS 域名树）、哈希表 + 双向链表（LRU）、并查集、布隆过滤器 |
+| 概率论 | 泊松过程、指数分布、MMPP、离散加权分布、Zipf、均匀分布、期望/方差/分位数、大数定律、中心极限定理、置信区间、Wilson 区间、卡方检验、马尔可夫链、排队论 |
+| 计算机网络 | IPv4/CIDR/VLSM、ARP/MAC、路由表与 LPM、RIP（距离向量）/ OSPF（链路状态）、ACL 防火墙、TTL/ICMP、TCP/UDP、DNS 域名树与通配符、CDN 缓存命中率、DHCP/NAT（后续）、VLAN/STP（后续）、IPv6（后续）、socket 编程（v4） |
 
 ## 本任务工程约定
 

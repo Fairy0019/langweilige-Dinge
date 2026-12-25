@@ -7,7 +7,7 @@
 
 namespace prefix {
 
-enum class DropReason { NoRoute, TtlExpired, QueueFull, NoLink };
+enum class DropReason { NoRoute, TtlExpired, QueueFull, NoLink, AclDenied };
 
 struct Stats {
     std::uint64_t sent = 0;
@@ -16,6 +16,7 @@ struct Stats {
     std::uint64_t dropped_ttl = 0;
     std::uint64_t dropped_queue_full = 0;
     std::uint64_t dropped_no_link = 0;
+    std::uint64_t dropped_acl = 0;
     std::uint64_t total_hops = 0;
     std::vector<double> latencies_ms;
 

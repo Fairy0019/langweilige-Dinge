@@ -259,6 +259,17 @@ Level parse_level(std::string_view text) {
                     fail(line_number, "flow weight must be a positive number");
                 }
                 ops.flows.push_back(FlowConfig{std::string(tokens[1]), std::string(tokens[2]), weight});
+            } else if (command == "routing") {
+                if (tokens.size() != 2) {
+                    fail(line_number, "usage: routing <ospf|rip>");
+                }
+                if (tokens[1] == "ospf") {
+                    ops.routing_protocol = RoutingProtocol::Ospf;
+                } else if (tokens[1] == "rip") {
+                    ops.routing_protocol = RoutingProtocol::Rip;
+                } else {
+                    fail(line_number, "unknown routing protocol: " + std::string(tokens[1]));
+                }
             } else if (command == "rate") {
                 if (tokens.size() != 2) {
                     fail(line_number, "usage: rate <packets_per_second>");

@@ -1,0 +1,26 @@
+# triangle-routing: compare RIP (hop count) with OSPF (latency).
+# r1 --1ms-- r2 --1ms-- r3, plus a direct r1 --10ms-- r3 link.
+# RIP picks the direct 1-hop r1-r3 path; OSPF picks r1-r2-r3 (2 ms vs 10 ms).
+name triangle-routing
+
+base 10.0.0.0/23
+subnet a 100
+subnet b 100
+
+router r1
+router r2
+router r3
+routerlink r1 r2 100 1 16
+routerlink r2 r3 100 1 16
+routerlink r1 r3 100 10 16
+
+attach a r1 100 1 16
+attach b r3 100 1 16
+flow a b 1
+
+routing rip
+rate 200
+size 128 512
+target_p95 30
+packets 200
+seed 42

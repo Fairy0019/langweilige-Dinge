@@ -135,6 +135,56 @@ TEST_CASE(operations_level_rejects_bad_config) {
     expect_level_error(
         "base 10.0.0.0/24\nsubnet a 100\nrouter r1\nattach a r1 100 1 16\nflow a b 1\n",
         "unknown subnet");
+    expect_level_error(kSimpleOpsLevel + std::string("routing bgp\n"), "unknown routing protocol");
+    expect_level_error(kSimpleOpsLevel + std::string("routing\n"), "usage: routing");
+}
+
+TEST_CASE(operations_level_parses_routing_protocol) {
+    const Level default_level = parse_level(kSimpleOpsLevel);
+    CHECK(default_level.operations.routing_protocol == RoutingProtocol::Ospf);
+
+    std::string rip_text = kSimpleOpsLevel;
+    rip_text.replace(rip_text.find("rate 10"), std::string("rate 10").size(), "routing rip\nrate 10");
+    const Level rip_level = parse_level(rip_text);
+    CHECK(rip_level.operations.routing_protocol == RoutingProtocol::Rip);
+}
+
+TEST_CASE(operations_routing_protocol_changes_next_hop) {
+    const std::string text =
+        "name triangle\n"
+        "base 10.0.0.0/23\n"
+        "subnet a 100\n"
+        "subnet b 100\n"
+        "router r1\n"
+        "router r2\n"
+        "router r3\n"
+        "routerlink r1 r2 100 1 16\n"
+        "routerlink r2 r3 100 1 16\n"
+        "routerlink r1 r3 100 10 16\n"
+        "attach a r1 100 1 16\n"
+        "attach b r3 100 1 16\n"
+        "flow a b 1\n";
+    const Level ospf_level = parse_level(text);
+    const std::vector<Allocation> allocations = optimal_allocations(ospf_level);
+    const Scenario ospf_scenario = build_operations_scenario(ospf_level, allocations);
+    // OSPF: r1 -> r2 -> r3 costs 1 + 1 = 2 ms, direct r1 -> r3 costs 10 ms.
+    CHECK_EQ(next_hop_for(ospf_scenario, "r1", "10.0.0.0/25"), "a");
+    CHECK_EQ(next_hop_for(ospf_scenario, "r1", "10.0.0.128/25"), "r2");
+    CHECK_EQ(next_hop_for(ospf_scenario, "r3", "10.0.0.128/25"), "b");
+
+    std::string rip_text = text + "routing rip\n";
+    const Level rip_level = parse_level(rip_text);
+    const Scenario rip_scenario = build_operations_scenario(rip_level, allocations);
+    // RIP: direct r1 -> r3 is 1 hop, r1 -> r2 -> r3 is 2 hops.
+    CHECK_EQ(next_hop_for(rip_scenario, "r1", "10.0.0.128/25"), "r3");
+    CHECK_EQ(next_hop_for(rip_scenario, "r3", "10.0.0.0/25"), "r1");
+
+    const OperationsReport ospf_report = evaluate_operations(ospf_level, allocations);
+    const OperationsReport rip_report = evaluate_operations(rip_level, allocations);
+    CHECK(ospf_report.routing_protocol == RoutingProtocol::Ospf);
+    CHECK(rip_report.routing_protocol == RoutingProtocol::Rip);
+    CHECK(format_operations_report(ospf_report).find("routing=ospf") != std::string::npos);
+    CHECK(format_operations_report(rip_report).find("routing=rip") != std::string::npos);
 }
 
 TEST_CASE(build_operations_scenario_creates_hosts_links_and_routes) {
@@ -240,6 +290,8 @@ TEST_CASE(evaluate_operations_rewards_optimal_plan) {
     CHECK_EQ(report.simulation.stats.sent, std::uint64_t{50});
     CHECK_EQ(report.simulation.stats.delivered, std::uint64_t{50});
     CHECK_EQ(report.simulation.stats.dropped(), std::uint64_t{0});
+    CHECK(report.routing_protocol == RoutingProtocol::Ospf);
+    CHECK(format_operations_report(report).find("routing=ospf") != std::string::npos);
     CHECK_NEAR(report.operations_score, 100.0, 1e-9);
     CHECK_NEAR(report.total_score, 100.0, 1e-9);
     CHECK_EQ(report.stars, 3);

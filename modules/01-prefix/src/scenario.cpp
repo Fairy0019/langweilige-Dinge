@@ -176,6 +176,30 @@ Scenario parse_scenario(std::string_view text) {
                     fail(line_number, "route references unknown next hop: " + std::string(tokens[3]));
                 }
                 scenario.routes.push_back(RouteConfig{router, *prefix, next_hop});
+            } else if (command == "acl") {
+                if (tokens.size() != 4) {
+                    fail(line_number, "usage: acl <router> <permit|deny> <destination_prefix>");
+                }
+                const int router = scenario.topology.find_node(tokens[1]);
+                if (router < 0) {
+                    fail(line_number, "acl references unknown router: " + std::string(tokens[1]));
+                }
+                if (scenario.topology.node(router).kind != NodeKind::Router) {
+                    fail(line_number, "acl source must be a router: " + std::string(tokens[1]));
+                }
+                bool permit = true;
+                if (tokens[2] == "permit") {
+                    permit = true;
+                } else if (tokens[2] == "deny") {
+                    permit = false;
+                } else {
+                    fail(line_number, "acl action must be 'permit' or 'deny'");
+                }
+                const std::optional<IpPrefix> prefix = parse_prefix(tokens[3]);
+                if (!prefix.has_value()) {
+                    fail(line_number, "invalid acl prefix: " + std::string(tokens[3]));
+                }
+                scenario.acls.push_back(AclRule{router, permit, *prefix});
             } else if (command == "rate") {
                 if (tokens.size() != 2) {
                     fail(line_number, "usage: rate <packets_per_second>");

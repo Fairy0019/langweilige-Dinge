@@ -72,6 +72,11 @@ void print_scenario(const prefix::Scenario& scenario) {
                   << prefix::format_prefix(route.prefix) << " -> "
                   << scenario.topology.node(route.next_hop).name << "\n";
     }
+    for (const prefix::AclRule& acl : scenario.acls) {
+        std::cout << "acl    " << scenario.topology.node(acl.router).name << " "
+                  << (acl.permit ? "permit" : "deny") << " " << prefix::format_prefix(acl.prefix)
+                  << "\n";
+    }
     const prefix::TrafficProfile& traffic = scenario.traffic;
     if (traffic.arrival_model == prefix::ArrivalModel::Poisson) {
         std::cout << "traffic arrivals=poisson rate=" << traffic.rate_pps << " pps";

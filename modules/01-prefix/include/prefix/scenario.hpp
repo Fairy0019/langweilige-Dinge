@@ -17,10 +17,17 @@ struct RouteConfig {
     int next_hop = -1;
 };
 
+struct AclRule {
+    int router = -1;
+    bool permit = true;
+    IpPrefix prefix;
+};
+
 struct Scenario {
     std::string name;
     Topology topology;
     std::vector<RouteConfig> routes;
+    std::vector<AclRule> acls; // per-router rules, first match wins, default permit
     TrafficProfile traffic;
 };
 
@@ -35,6 +42,7 @@ public:
 //   router <name>
 //   link <a> <b> <bandwidth_mbps> <latency_ms> <queue_capacity>
 //   route <router> <prefix> <next_hop>
+//   acl <router> <permit|deny> <destination_prefix>
 //   rate <packets_per_second>
 //   source <host> <weight>
 //   dest <host> <weight>

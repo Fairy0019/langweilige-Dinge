@@ -19,6 +19,7 @@ add_library(prefix_core STATIC
     src/level.cpp
     src/vlsm.cpp
     src/operations.cpp
+    src/routing_protocols.cpp
 )
 
 target_include_directories(prefix_core PUBLIC include)
@@ -56,6 +57,10 @@ add_executable(prefix_tests
     tests/test_vlsm.cpp
     tests/test_probability.cpp
     tests/test_operations.cpp
+    tests/test_acl.cpp
+    tests/test_routing_protocols.cpp
+    tests/test_domain_tree.cpp
+    tests/test_lru_cache.cpp
 )
 target_link_libraries(prefix_tests PRIVATE prefix_core)
 target_include_directories(prefix_tests PRIVATE tests)

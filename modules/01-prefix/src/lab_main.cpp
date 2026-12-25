@@ -1,10 +1,15 @@
+#include "prefix/domain_tree.hpp"
+#include "prefix/lru_cache.hpp"
 #include "prefix/stats.hpp"
 #include "prefix/traffic.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <iomanip>
 #include <iostream>
+#include <optional>
 #include <random>
 #include <string>
 #include <vector>
@@ -21,6 +26,10 @@ void print_usage(const char* program) {
               << "      chi-square uniformity test on mt19937_64 draws\n"
               << "  zipf <exponent> <ranks> <samples> <seed>\n"
               << "      compare theoretical Zipf weights with sampled frequencies\n"
+              << "  dns\n"
+              << "      resolve names in a small DNS-style domain tree (exact + wildcard)\n"
+              << "  cdn <capacity> <objects> <requests> <zipf_exponent> <seed>\n"
+              << "      simulate an LRU cache over a Zipf request stream\n"
               << "  help\n";
 }
 
@@ -194,6 +203,96 @@ int run_zipf(int argc, char** argv) {
     return 0;
 }
 
+int run_dns() {
+    prefix::DomainTree<std::string> tree;
+    tree.insert("example.com", "zone: example.com");
+    tree.insert("www.example.com", "10.0.1.10 (A)");
+    tree.insert("api.example.com", "10.0.2.20 (A)");
+    tree.insert("mail.example.com", "10.0.3.30 (A)");
+    tree.insert("*.example.com", "10.0.9.9 (wildcard)");
+    tree.insert("example.net", "zone: example.net");
+    tree.insert("*.cdn.example.net", "10.0.8.8 (wildcard CDN)");
+
+    const char* queries[] = {
+        "www.example.com",       "WWW.Example.COM.",     "api.example.com",
+        "blog.example.com",      "deep.blog.example.com", "shop.cdn.example.net",
+        "unknown.org",           "example.com",            "example.net",
+    };
+
+    std::cout << "DNS domain tree demo (" << tree.size() << " records)\n";
+    for (const char* query : queries) {
+        const std::optional<std::string> exact = tree.exact_lookup(query);
+        if (exact.has_value()) {
+            std::cout << std::left << std::setw(26) << query << " exact    -> " << *exact << "\n";
+            continue;
+        }
+        const std::optional<std::string> resolved = tree.resolve(query);
+        if (resolved.has_value()) {
+            std::cout << std::left << std::setw(26) << query << " wildcard -> " << *resolved << "\n";
+        } else {
+            std::cout << std::left << std::setw(26) << query << " NXDOMAIN\n";
+        }
+    }
+    return 0;
+}
+
+int run_cdn(int argc, char** argv) {
+    if (argc != 7) {
+        std::cerr << "error: usage: cdn <capacity> <objects> <requests> <zipf_exponent> <seed>\n";
+        return 2;
+    }
+    std::uint64_t capacity = 0;
+    std::uint64_t objects = 0;
+    std::uint64_t requests = 0;
+    double exponent = 0.0;
+    std::uint64_t seed = 0;
+    if (!parse_u64(argv[2], capacity) || !parse_u64(argv[3], objects) || objects == 0 ||
+        objects > 1000000 || !parse_u64(argv[4], requests) || requests == 0 ||
+        !parse_double(argv[5], exponent) || exponent < 0.0 || !parse_u64(argv[6], seed)) {
+        std::cerr << "error: invalid cdn arguments\n";
+        return 2;
+    }
+
+    const auto object_count = static_cast<std::size_t>(objects);
+    std::vector<double> weights(object_count, 0.0);
+    double weight_sum = 0.0;
+    for (std::size_t i = 0; i < object_count; ++i) {
+        weights[i] = 1.0 / std::pow(static_cast<double>(i + 1), exponent);
+        weight_sum += weights[i];
+    }
+    std::discrete_distribution<std::size_t> popularity(weights.begin(), weights.end());
+    std::mt19937_64 rng(seed);
+
+    prefix::LruCache<std::size_t, std::size_t> cache(static_cast<std::size_t>(capacity));
+    for (std::uint64_t i = 0; i < requests; ++i) {
+        const std::size_t object = popularity(rng);
+        if (!cache.get(object).has_value()) {
+            cache.put(object, object);
+        }
+    }
+
+    const std::size_t cached_slots =
+        std::min(static_cast<std::size_t>(capacity), object_count);
+    double oracle_weight = 0.0;
+    for (std::size_t i = 0; i < cached_slots; ++i) {
+        oracle_weight += weights[i];
+    }
+    const double oracle_hit_rate = oracle_weight / weight_sum * 100.0;
+
+    std::cout << std::fixed;
+    std::cout << "CDN cache simulation (LRU, hash map + doubly linked list)\n";
+    std::cout << "objects=" << objects << ", requests=" << requests
+              << ", zipf_exponent=" << std::setprecision(2) << exponent
+              << ", capacity=" << capacity << ", seed=" << seed << "\n";
+    std::cout << std::setprecision(2);
+    std::cout << "LRU hits=" << cache.hits() << ", misses=" << cache.misses()
+              << ", evictions=" << cache.evictions() << "\n";
+    std::cout << "LRU hit rate                 : " << (cache.hit_rate() * 100.0) << "%\n";
+    std::cout << "top-capacity static oracle   : " << oracle_hit_rate << "%\n";
+    std::cout << "no-cache baseline            : 0.00%\n";
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -215,6 +314,12 @@ int main(int argc, char** argv) {
         }
         if (command == "zipf") {
             return run_zipf(argc, argv);
+        }
+        if (command == "dns") {
+            return run_dns();
+        }
+        if (command == "cdn") {
+            return run_cdn(argc, argv);
         }
     } catch (const std::exception& e) {
         std::cerr << "error: " << e.what() << "\n";

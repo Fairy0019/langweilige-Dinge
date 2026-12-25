@@ -1,13 +1,10 @@
 #include "prefix/operations.hpp"
 
-#include "prefix/binary_heap.hpp"
-
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <iomanip>
-#include <limits>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -51,77 +48,6 @@ const Allocation* find_allocation(const std::vector<Allocation>& allocations, co
     return nullptr;
 }
 
-struct DijkstraState {
-    double distance = 0.0;
-    int hops = 0;
-    int node = -1;
-};
-
-// Returns true when a has lower priority (is later) than b: min-heap by
-// (distance, hops, node index).
-struct DijkstraStateLater {
-    bool operator()(const DijkstraState& a, const DijkstraState& b) const noexcept {
-        if (a.distance != b.distance) {
-            return a.distance > b.distance;
-        }
-        if (a.hops != b.hops) {
-            return a.hops > b.hops;
-        }
-        return a.node > b.node;
-    }
-};
-
-struct ShortestPaths {
-    std::vector<double> distance;
-    std::vector<int> hops;
-    std::vector<int> first_hop;
-};
-
-ShortestPaths dijkstra(const std::vector<std::vector<std::pair<int, double>>>& adjacency, int source) {
-    constexpr double kInfinity = std::numeric_limits<double>::infinity();
-    const std::size_t count = adjacency.size();
-    ShortestPaths result;
-    result.distance.assign(count, kInfinity);
-    result.hops.assign(count, std::numeric_limits<int>::max());
-    result.first_hop.assign(count, -1);
-
-    BinaryHeap<DijkstraState, DijkstraStateLater> heap;
-    result.distance[static_cast<std::size_t>(source)] = 0.0;
-    result.hops[static_cast<std::size_t>(source)] = 0;
-    heap.push(DijkstraState{0.0, 0, source});
-
-    while (!heap.empty()) {
-        const DijkstraState current = heap.pop();
-        const auto current_index = static_cast<std::size_t>(current.node);
-        if (current.distance > result.distance[current_index] + 1e-12) {
-            continue;
-        }
-        if (std::fabs(current.distance - result.distance[current_index]) <= 1e-12 &&
-            current.hops > result.hops[current_index]) {
-            continue;
-        }
-
-        for (const auto& edge : adjacency[current_index]) {
-            const int next = edge.first;
-            const double candidate_distance = current.distance + edge.second;
-            const int candidate_hops = current.hops + 1;
-            const auto next_index = static_cast<std::size_t>(next);
-            const bool better_distance = candidate_distance < result.distance[next_index] - 1e-12;
-            const bool tied_distance =
-                std::fabs(candidate_distance - result.distance[next_index]) <= 1e-12;
-            const bool better_hops = tied_distance && candidate_hops < result.hops[next_index];
-            if (!better_distance && !better_hops) {
-                continue;
-            }
-            result.distance[next_index] = candidate_distance;
-            result.hops[next_index] = candidate_hops;
-            result.first_hop[next_index] = (current.node == source) ? next : result.first_hop[current_index];
-            heap.push(DijkstraState{candidate_distance, candidate_hops, next});
-        }
-    }
-    return result;
-}
-
 } // namespace
 
 Scenario build_operations_scenario(const Level& level, const std::vector<Allocation>& allocations) {
@@ -163,7 +89,7 @@ Scenario build_operations_scenario(const Level& level, const std::vector<Allocat
         host_nodes[i] = topology.add_host(level.requests[i].name, host_ip_for(allocation->prefix));
     }
 
-    std::vector<std::vector<std::pair<int, double>>> adjacency(router_count);
+    std::vector<std::vector<RouterEdge>> adjacency(router_count);
     for (const RouterLinkConfig& link : ops.router_links) {
         const int a = find_router_index(ops, link.a);
         const int b = find_router_index(ops, link.b);
@@ -173,8 +99,8 @@ Scenario build_operations_scenario(const Level& level, const std::vector<Allocat
         topology.add_link(router_nodes[static_cast<std::size_t>(a)],
                           router_nodes[static_cast<std::size_t>(b)], link.bandwidth_mbps,
                           link.latency_ms, link.queue_capacity);
-        adjacency[static_cast<std::size_t>(a)].push_back({b, link.latency_ms});
-        adjacency[static_cast<std::size_t>(b)].push_back({a, link.latency_ms});
+        adjacency[static_cast<std::size_t>(a)].push_back(RouterEdge{b, link.latency_ms});
+        adjacency[static_cast<std::size_t>(b)].push_back(RouterEdge{a, link.latency_ms});
     }
 
     std::vector<int> attached_router(level.requests.size(), -1);
@@ -201,22 +127,22 @@ Scenario build_operations_scenario(const Level& level, const std::vector<Allocat
         }
     }
 
-    // Destination-based routing: every router learns the shortest path to the
-    // router each subnet is attached to. A subnet attached to the local router
-    // is reached directly through its host link.
+    // Destination-based routing: every router learns how to reach the router
+    // each subnet is attached to, using the configured routing protocol.
+    const std::vector<std::vector<int>> next_hop_matrix =
+        ops.routing_protocol == RoutingProtocol::Ospf ? ospf_next_hops(adjacency)
+                                                      : rip_next_hops(adjacency, 15);
+
     for (std::size_t source = 0; source < router_count; ++source) {
-        const ShortestPaths paths = dijkstra(adjacency, static_cast<int>(source));
         for (std::size_t subnet = 0; subnet < level.requests.size(); ++subnet) {
             const int attachment_router = attached_router[subnet];
             int next_hop_node = -1;
             if (attachment_router == static_cast<int>(source)) {
                 next_hop_node = host_nodes[subnet];
             } else {
-                const auto target = static_cast<std::size_t>(attachment_router);
-                // first_hop[source] is -1; first_hop[target] is the first
-                // router on the path from source to target.
-                if (std::isfinite(paths.distance[target]) && paths.first_hop[target] >= 0) {
-                    next_hop_node = router_nodes[static_cast<std::size_t>(paths.first_hop[target])];
+                const int first_hop = next_hop_matrix[source][static_cast<std::size_t>(attachment_router)];
+                if (first_hop >= 0 && first_hop < static_cast<int>(router_count)) {
+                    next_hop_node = router_nodes[static_cast<std::size_t>(first_hop)];
                 }
             }
             if (next_hop_node >= 0) {
@@ -280,6 +206,7 @@ OperationsReport evaluate_operations(const Level& level, const std::vector<Alloc
     report.router_count = level.operations.routers.size();
     report.route_count = scenario.routes.size();
     report.target_p95_ms = level.operations.target_p95_ms;
+    report.routing_protocol = level.operations.routing_protocol;
     report.arrival_model = scenario.traffic.arrival_model;
     report.mmpp = scenario.traffic.mmpp;
 
@@ -291,7 +218,6 @@ OperationsReport evaluate_operations(const Level& level, const std::vector<Alloc
     report.seed = simulation_options.seed;
     report.rate_pps = simulation_options.rate_override_pps > 0.0 ? simulation_options.rate_override_pps
                                                                  : scenario.traffic.rate_pps;
-    report.target_p95_ms = level.operations.target_p95_ms;
 
     try {
         report.simulation = run_simulation(scenario, simulation_options);
@@ -333,7 +259,8 @@ std::string format_operations_report(const OperationsReport& report) {
     }
     out << "== Operations ==\n";
     out << "Network    : " << report.router_count << " routers, " << report.host_count << " hosts, "
-        << report.route_count << " routes\n";
+        << report.route_count << " routes, routing=" << routing_protocol_name(report.routing_protocol)
+        << "\n";
     out << "Packets    : " << report.packets << " (seed=" << report.seed;
     if (report.arrival_model == ArrivalModel::Poisson) {
         out << ", rate=" << report.rate_pps << " pps";

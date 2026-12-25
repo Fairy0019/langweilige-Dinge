@@ -62,7 +62,7 @@ void print_operations_summary(const prefix::Level& level) {
     }
     std::cout << "\nOperations: " << ops.routers.size() << " routers, " << ops.router_links.size()
               << " router links, " << ops.attachments.size() << " attachments, " << ops.flows.size()
-              << " flows, ";
+              << " flows, routing=" << prefix::routing_protocol_name(ops.routing_protocol) << ", ";
     if (ops.arrival_model == prefix::ArrivalModel::Poisson) {
         std::cout << "rate=" << ops.rate_pps << " pps";
     } else {

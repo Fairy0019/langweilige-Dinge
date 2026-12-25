@@ -4,7 +4,7 @@
 
 | 任务 | 路线图 | 当前状态 |
 |---|---|---|
-| 01 《前缀 / Prefix》 | [`modules/01-prefix/ROADMAP.md`](../modules/01-prefix/ROADMAP.md) | v2 已完成（规划 + 运营 + 概率评估） |
+| 01 《前缀 / Prefix》 | [`modules/01-prefix/ROADMAP.md`](../modules/01-prefix/ROADMAP.md) | v3 已落地 ACL / RIP+OSPF / DNS 域名树 / CDN LRU |
 | 02 《数据包 Roguelike》 | [`modules/02-packet-runner/ROADMAP.md`](../modules/02-packet-runner/ROADMAP.md) | 规划中 |
 | 03 《根 / Rooted》 | [`modules/03-rooted/ROADMAP.md`](../modules/03-rooted/ROADMAP.md) | 规划中 |
 

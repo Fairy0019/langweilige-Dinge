@@ -1,0 +1,29 @@
+# acl-demo: r2 denies traffic to h3 (10.0.2.30/32) but permits other
+# destinations in 10.0.2.0/24. Rule order is first-match-wins.
+name acl-demo
+
+host h1 10.0.1.10
+host h3 10.0.2.30
+host h4 10.0.2.40
+router r1
+router r2
+
+link h1 r1 100 1 32
+link r1 r2 10 5 16
+link r2 h3 100 1 32
+link r2 h4 100 1 32
+
+route r1 10.0.1.10/32 h1
+route r1 10.0.2.0/24 r2
+route r2 10.0.2.30/32 h3
+route r2 10.0.2.40/32 h4
+route r2 10.0.1.0/24 r1
+
+acl r2 deny 10.0.2.30/32
+acl r2 permit 10.0.2.0/24
+
+rate 1000
+source h1 1
+dest h3 1
+dest h4 1
+size 512 512

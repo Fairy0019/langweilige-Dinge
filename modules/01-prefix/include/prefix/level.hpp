@@ -1,6 +1,7 @@
 #pragma once
 
 #include "prefix/ip.hpp"
+#include "prefix/routing_protocols.hpp"
 #include "prefix/traffic.hpp"
 
 #include <cstdint>
@@ -47,6 +48,7 @@ struct OperationsConfig {
     std::vector<RouterLinkConfig> router_links;
     std::vector<AttachmentConfig> attachments;
     std::vector<FlowConfig> flows;
+    RoutingProtocol routing_protocol = RoutingProtocol::Ospf;
     double rate_pps = 1000.0;
     int min_size_bytes = 64;
     int max_size_bytes = 1500;
@@ -79,6 +81,7 @@ public:
 //   routerlink <a> <b> <bandwidth_mbps> <latency_ms> <queue_capacity>
 //   attach <subnet> <router> <bandwidth_mbps> <latency_ms> <queue_capacity>
 //   flow <src_subnet> <dst_subnet> <weight>
+//   routing ospf | routing rip           (default ospf: latency metric; rip: hop count)
 //   rate <packets_per_second>            (Poisson arrival rate)
 //   arrivals poisson | arrivals mmpp <low_pps> <high_pps> <q_low_to_high> <q_high_to_low> <low|high>
 //   size <min_bytes> <max_bytes>

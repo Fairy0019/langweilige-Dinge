@@ -28,11 +28,14 @@ void Stats::record_drop(DropReason reason) {
     case DropReason::NoLink:
         ++dropped_no_link;
         break;
+    case DropReason::AclDenied:
+        ++dropped_acl;
+        break;
     }
 }
 
 std::uint64_t Stats::dropped() const noexcept {
-    return dropped_no_route + dropped_ttl + dropped_queue_full + dropped_no_link;
+    return dropped_no_route + dropped_ttl + dropped_queue_full + dropped_no_link + dropped_acl;
 }
 
 double Stats::delivery_rate() const noexcept {
@@ -115,7 +118,8 @@ std::string format_stats(const Stats& stats) {
         << " (no_route=" << stats.dropped_no_route
         << ", ttl_expired=" << stats.dropped_ttl
         << ", queue_full=" << stats.dropped_queue_full
-        << ", no_link=" << stats.dropped_no_link << ")\n";
+        << ", no_link=" << stats.dropped_no_link
+        << ", acl_denied=" << stats.dropped_acl << ")\n";
     out << std::setprecision(3);
     out << "Latency ms : min=" << stats.min_latency_ms()
         << " avg=" << stats.avg_latency_ms()

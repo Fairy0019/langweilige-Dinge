@@ -8,7 +8,7 @@
 
 | 任务 | 目录 | 状态 | 说明 |
 |---|---|---|---|
-| 01 《前缀 / Prefix》 | [`modules/01-prefix`](modules/01-prefix) | **v2 已完成，可玩** | [README](modules/01-prefix/README.md) · [ROADMAP](modules/01-prefix/ROADMAP.md) · [笔记](modules/01-prefix/docs/notes/) |
+| 01 《前缀 / Prefix》 | [`modules/01-prefix`](modules/01-prefix) | **v3 已完成，可玩** | [README](modules/01-prefix/README.md) · [ROADMAP](modules/01-prefix/ROADMAP.md) · [笔记](modules/01-prefix/docs/notes/) |
 | 02 《数据包 Roguelike》 | [`modules/02-packet-runner`](modules/02-packet-runner) | 规划中 | [README](modules/02-packet-runner/README.md) · [ROADMAP](modules/02-packet-runner/ROADMAP.md) |
 | 03 《根 / Rooted》 | [`modules/03-rooted`](modules/03-rooted) | 规划中 | [README](modules/03-rooted/README.md) · [ROADMAP](modules/03-rooted/ROADMAP.md) |
 

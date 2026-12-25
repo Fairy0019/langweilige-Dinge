@@ -111,6 +111,17 @@ public:
             gateways_[static_cast<std::size_t>(node.id)] = ambiguous ? -1 : gateway;
         }
 
+        acls_.resize(static_cast<std::size_t>(topology_.node_count()));
+        for (const AclRule& rule : scenario.acls) {
+            if (rule.router < 0 || rule.router >= topology_.node_count()) {
+                throw std::invalid_argument("acl references invalid router");
+            }
+            if (topology_.node(rule.router).kind != NodeKind::Router) {
+                throw std::invalid_argument("acl source must be a router");
+            }
+            acls_[static_cast<std::size_t>(rule.router)].push_back(rule);
+        }
+
         packets_.reserve(static_cast<std::size_t>(options_.packets));
     }
 
@@ -210,6 +221,16 @@ private:
                        packet_id, link_id, from, to});
     }
 
+    [[nodiscard]] bool acl_allows(int node, Ipv4 destination_ip) const {
+        // First matching rule wins; default is permit.
+        for (const AclRule& rule : acls_[static_cast<std::size_t>(node)]) {
+            if (prefix_contains_ip(rule.prefix, destination_ip)) {
+                return rule.permit;
+            }
+        }
+        return true;
+    }
+
     void forward(int packet_id, int node, double now_ms) {
         Packet& packet = packets_[static_cast<std::size_t>(packet_id)];
         if (node == packet.dst) {
@@ -233,6 +254,10 @@ private:
             --packet.ttl;
 
             const Ipv4 destination_ip = topology_.node(packet.dst).ip;
+            if (!acl_allows(node, destination_ip)) {
+                stats_.record_drop(DropReason::AclDenied);
+                return;
+            }
             const std::optional<int> routed =
                 tables_[static_cast<std::size_t>(node)].lookup(destination_ip);
             if (!routed.has_value() || *routed == node) {
@@ -268,6 +293,7 @@ private:
     std::vector<RoutingTable> tables_;
     TrafficGenerator generator_;
     std::vector<std::array<LinkDir, 2>> dirs_;
+    std::vector<std::vector<AclRule>> acls_;
     std::vector<int> gateways_;
     std::vector<Packet> packets_;
     BinaryHeap<Event, EventLater> events_;

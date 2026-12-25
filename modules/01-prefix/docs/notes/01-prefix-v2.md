@@ -134,10 +134,10 @@ total_score      = 0.4 * planning_score + 0.6 * operations_score
 
 ```text
 == Operations ==
-Network    : 2 routers, 6 hosts, 12 routes
+Network    : 2 routers, 6 hosts, 12 routes, routing=ospf
 Packets    : 1000 (seed=42, rate=1200.0 pps)
 Delivered  : 1000 / 1000 (100.00%)
-Dropped    : 0 (no_route=0, ttl_expired=0, queue_full=0, no_link=0)
+Dropped    : 0 (no_route=0, ttl_expired=0, queue_full=0, no_link=0, acl_denied=0)
 Latency ms : min=7.062 avg=8.219 stddev=0.828 p50=8.073 p95=9.856 p99=10.951 max=12.320
 Hops       : avg=3.000
 Latency CI : 95% CI for mean = [8.167, 8.270] ms (n=1000)
