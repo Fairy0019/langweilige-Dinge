@@ -8,7 +8,7 @@
 
 | 任务 | 目录 | 状态 | 说明 |
 |---|---|---|---|
-| 01 《前缀 / Prefix》 | [`modules/01-prefix`](modules/01-prefix) | **v4 已完成（含 TLS/认证/房间/计时器）** | [README](modules/01-prefix/README.md) · [ROADMAP](modules/01-prefix/ROADMAP.md) · [笔记](modules/01-prefix/docs/notes/) |
+| 01 《前缀 / Prefix》 | [`modules/01-prefix`](modules/01-prefix) | **v4 已完成（含 TLS/认证/房间/计时器）** | [上手指南](modules/01-prefix/docs/TUTORIAL.md) · [README](modules/01-prefix/README.md) · [ROADMAP](modules/01-prefix/ROADMAP.md) · [笔记](modules/01-prefix/docs/notes/) |
 | 02 《数据包 Roguelike》 | [`modules/02-packet-runner`](modules/02-packet-runner) | 规划中 | [README](modules/02-packet-runner/README.md) · [ROADMAP](modules/02-packet-runner/ROADMAP.md) |
 | 03 《根 / Rooted》 | [`modules/03-rooted`](modules/03-rooted) | 规划中 | [README](modules/03-rooted/README.md) · [ROADMAP](modules/03-rooted/ROADMAP.md) |
 
@@ -40,7 +40,7 @@ $cmake = "C:\游戏制作\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin
 modules\01-prefix\build\Release\prefix_plan.exe --auto
 ```
 
-任务 01 的玩法、关卡/场景格式和输出示例见 [`modules/01-prefix/README.md`](modules/01-prefix/README.md)。
+第一次玩任务 01：先看 [`modules/01-prefix/docs/TUTORIAL.md`](modules/01-prefix/docs/TUTORIAL.md)（一步步引导）；完整玩法、关卡/场景格式和输出示例见 [`modules/01-prefix/README.md`](modules/01-prefix/README.md)。
 
 ## 目录约定
 

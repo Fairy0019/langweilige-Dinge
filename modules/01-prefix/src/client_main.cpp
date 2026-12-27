@@ -104,22 +104,53 @@ void handle_server_message(ClientState& state, const prefix::net::Message& messa
         state.name = message.get("name", state.name);
         state.current_room = parse_int(message.get("room"), 0);
         state.current_room_name = message.get("room_name");
+        std::cout << "[client] You are " << state.name << " (id=" << state.id << ") in room "
+                  << state.current_room << " (" << state.current_room_name << ").\n";
     } else if (message.type == "ROOM_JOINED") {
         state.current_room = parse_int(message.get("room"), 0);
         state.current_room_name = message.get("name");
+        std::cout << "[client] Now in room " << state.current_room << " (" << state.current_room_name
+                  << "). ";
+        if (message.get("phase") == "waiting") {
+            std::cout << "Type 'start' to begin a round.\n";
+        } else {
+            std::cout << "A round is running here; type 'auto' to solve and submit.\n";
+        }
     } else if (message.type == "LEFT_ROOM") {
         state.current_room = 0;
         state.current_room_name.clear();
+        std::cout << "[client] You left the room. Use 'rooms' + 'join <id>' or 'create <name>' to enter another room.\n";
     } else if (message.type == "ROUND") {
         state.got_round = true;
         state.got_scored = false;
         state.got_round_end = false;
         state.current_round = parse_int(message.get("round"), 0);
         state.current_level_text = message.get("level");
+        try {
+            const prefix::Level level = prefix::parse_level(state.current_level_text);
+            std::cout << "[client] Level " << level.name << ": base "
+                      << prefix::format_prefix(level.base_block) << "; subnets:";
+            for (const prefix::SubnetRequest& request : level.requests) {
+                std::cout << " " << request.name << "(" << request.required_hosts << ")";
+            }
+            std::cout << "\n[client] Type 'auto' to solve and submit, 'showlevel' for the full level text,\n"
+                      << "         or 'submit <subnet>=<cidr> ...' to do it by hand.\n";
+        } catch (const std::exception&) {
+            std::cout << "[client] Type 'auto' to solve and submit, or 'showlevel' for the level text.\n";
+        }
     } else if (message.type == "SCORED") {
         state.got_scored = true;
     } else if (message.type == "ROUND_END") {
         state.got_round_end = true;
+        const std::string winner = message.get("winner");
+        if (winner == state.name) {
+            std::cout << "[client] You win this round!\n";
+        } else if (winner == "draw") {
+            std::cout << "[client] This round is a draw.\n";
+        } else {
+            std::cout << "[client] " << winner << " wins this round.\n";
+        }
+        std::cout << "[client] Type 'start' for another round, 'rooms' for rooms, 'replay' to review, 'quit' to exit.\n";
     } else if (message.type == "REPLAY") {
         std::cout << message.get("data") << "\n";
     } else if (message.type == "ERROR") {
@@ -127,6 +158,24 @@ void handle_server_message(ClientState& state, const prefix::net::Message& messa
             state.auth_failed = true;
         }
     }
+}
+
+void print_client_guide(const ClientState& state) {
+    std::cout << "\n================ QUICK GUIDE ================\n";
+    if (!state.current_level_text.empty()) {
+        std::cout << "A round is already running in your room.\n"
+                  << "  1) Type 'auto' to solve the level and submit an optimal plan.\n"
+                  << "  2) Or type 'showlevel' to see the subnets, then 'submit <subnet>=<cidr> ...'.\n"
+                  << "  3) Wait for [server] SCORED and [server] ROUND_END.\n";
+    } else {
+        std::cout << "1) Type 'rooms' to see rooms (default room 1 = lobby).\n"
+                  << "2) Optional: one player types 'create office'; others type 'join 2' (use the id from ROOM_LIST).\n"
+                  << "3) One player types 'start'; everyone in that room receives [server] ROUND.\n"
+                  << "4) Each player types 'auto' to solve and submit (or 'showlevel' then 'submit hq=... branch-a=...').\n"
+                  << "5) After [server] SCORED / [server] ROUND_END: 'replay' shows submissions, 'start' plays another round.\n";
+    }
+    std::cout << "Commands: rooms | create <name> | join <id> | leave | start | auto | showlevel | submit | heartbeat | replay | help | quit\n"
+              << "=============================================\n\n";
 }
 
 bool process_incoming(ClientState& state) {
@@ -205,9 +254,32 @@ bool pump_until(ClientState& state, Predicate predicate, int timeout_ms) {
     return true;
 }
 
+bool submit_optimal_plan(ClientState& state);
+
+bool interactive_auto(ClientState& state) {
+    if (state.current_level_text.empty() || !state.got_round) {
+        state.got_round = false;
+        state.got_scored = false;
+        state.got_round_end = false;
+        prefix::net::Message start;
+        start.type = "START";
+        if (!send_message(state, start)) {
+            return false;
+        }
+        if (!pump_until(state, [](const ClientState& s) { return s.got_round || s.closed; }, 2500)) {
+            std::cout << "[client] no ROUND received (is another round active? try 'showlevel' or 'start')\n";
+            return false;
+        }
+        if (!state.got_round) {
+            return false;
+        }
+    }
+    return submit_optimal_plan(state);
+}
+
 bool submit_optimal_plan(ClientState& state) {
     if (state.current_level_text.empty()) {
-        std::cout << "[client] no round yet; run start first\n";
+        std::cout << "[client] no round yet; type 'start' or 'auto' first\n";
         return false;
     }
     try {
@@ -393,7 +465,7 @@ int main(int argc, char** argv) {
         return auto_play(state);
     }
 
-    std::cout << "Commands: start | auto | submit <subnet>=<cidr> ... | heartbeat | replay | rooms | create <name> | join <id> | leave | quit\n";
+    print_client_guide(state);
     int heartbeat_seq = 0;
     std::string line;
     while (!state.closed) {
@@ -414,8 +486,19 @@ int main(int argc, char** argv) {
                 pump_for(state, 300);
             }
         } else if (command == "auto") {
-            if (submit_optimal_plan(state)) {
+            if (interactive_auto(state)) {
                 pump_for(state, 500);
+            }
+        } else if (command == "guide" || command == "tutorial") {
+            print_client_guide(state);
+        } else if (command == "showlevel" || command == "level") {
+            if (state.current_level_text.empty()) {
+                std::cout << "no round yet; type 'start' or 'auto' first\n";
+            } else {
+                std::cout << state.current_level_text;
+                if (state.current_level_text.empty() || state.current_level_text.back() != '\n') {
+                    std::cout << "\n";
+                }
             }
         } else if (command == "submit") {
             prefix::net::Message message;
@@ -491,7 +574,8 @@ int main(int argc, char** argv) {
                 pump_for(state, 300);
             }
         } else if (command == "help") {
-            std::cout << "Commands: start | auto | submit <subnet>=<cidr> ... | heartbeat | replay | rooms | create <name> | join <id> | leave | quit\n";
+            std::cout << "Commands: rooms | create <name> | join <id> | leave | start | auto | showlevel | submit <subnet>=<cidr> ... | heartbeat | replay | guide | quit\n"
+                      << "Typical flow: one player 'start' -> everyone 'auto' -> read SCORED / ROUND_END -> 'replay'.\n";
         } else if (command == "quit" || command == "exit") {
             break;
         } else {

@@ -3,6 +3,8 @@
 > 网络规划解谜 + 概率流量模拟 + 运营评分 + 局域网联机挑战。当前状态：**v4 已完成（含 TLS、认证、房间列表、回合计时器）**。
 >
 > 这是三个独立任务中的任务 01；任务区分与边界见仓库根 [`TASKS.md`](../../TASKS.md)，里程碑见 [`ROADMAP.md`](ROADMAP.md)。
+>
+> **第一次启动、不知道敲什么？看 [`docs/TUTORIAL.md`](docs/TUTORIAL.md)**：从构建到单机 `guide` 导览、再到联机对战的逐步引导。`prefix_plan` 和 `prefix_client` 启动后也都会直接提示下一步该做什么。
 
 **定位**：写一个网络管理员的小游戏/模拟器。
 
@@ -285,9 +287,10 @@ modules\01-prefix\build\Release\prefix_plan.exe          # 交互模式
 modules\01-prefix\build\Release\prefix_plan.exe --auto   # 自动求解并打分
 ```
 
-交互命令：
+交互命令（启动后输入 `guide` 可进入分步导览）：
 
 ```text
+guide                 interactive step-by-step walkthrough
 list                  show level and current allocations
 alloc <subnet> <cidr> allocate a prefix, e.g. alloc hq 192.168.0.0/24
 unalloc <subnet>      remove an allocation

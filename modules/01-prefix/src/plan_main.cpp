@@ -43,6 +43,7 @@ int find_request(const prefix::Level& level, const std::string& name) {
 
 void print_help() {
     std::cout << "Commands:\n"
+              << "  guide                 interactive step-by-step walkthrough (good first step)\n"
               << "  list                  show level and current allocations\n"
               << "  alloc <subnet> <cidr> allocate a prefix, e.g. alloc hq 192.168.0.0/24\n"
               << "  unalloc <subnet>      remove an allocation\n"
@@ -137,6 +138,132 @@ void print_operations(const PlanState& state, const prefix::OperationsOptions& o
     const prefix::OperationsReport report =
         prefix::evaluate_operations(state.level, state.allocations(), options);
     std::cout << "\n" << prefix::format_operations_report(report);
+}
+
+bool auto_fill(PlanState& state, bool announce) {
+    const prefix::VlsmSolution solution = prefix::solve_vlsm(state.level);
+    if (!solution.feasible) {
+        std::cout << "solver failed: " << solution.error << "\n";
+        return false;
+    }
+    for (std::size_t i = 0; i < state.chosen.size(); ++i) {
+        state.chosen[i] = solution.allocations[i].prefix;
+    }
+    if (announce) {
+        std::cout << "solver filled " << solution.allocations.size() << " subnets ("
+                  << solution.allocated_addresses << " addresses, "
+                  << solution.aggregated_routes << " aggregated routes)\n";
+    }
+    return true;
+}
+
+void submit_plan(PlanState& state, const prefix::OperationsOptions& options) {
+    const prefix::Level& level = state.level;
+    print_report(state);
+    const prefix::PlanScore score = prefix::score_plan(level, state.allocations());
+    if (!score.valid) {
+        std::cout << "Plan is not complete or not valid yet.\n";
+    } else if (level.operations.enabled) {
+        const prefix::OperationsReport report =
+            prefix::evaluate_operations(level, state.allocations(), options);
+        std::cout << "\n" << prefix::format_operations_report(report);
+        if (report.valid_plan && report.stars == 3) {
+            std::cout << "Perfect plan!\n";
+        } else if (report.valid_plan) {
+            std::cout << "Plan valid. Improve planning or operations for 3 stars.\n";
+        }
+    } else if (score.stars == 3) {
+        std::cout << "Perfect plan!\n";
+    } else {
+        std::cout << "Plan valid. Reduce extra waste or aggregate more routes for 3 stars.\n";
+    }
+}
+
+void print_welcome_banner(const prefix::Level& level) {
+    std::cout << "== Prefix / 前缀 — VLSM planner ==\n"
+              << "Goal: split the base address block into subnets with minimal wasted addresses and aggregated routes.\n"
+              << "Columns: Need = required usable hosts | Allocated = your CIDR | Usable = hosts in that CIDR | Addrs = block size | Waste = Addrs - Need.\n"
+              << "Rules: each prefix must be inside the base block, big enough for Need, and not overlap another subnet.\n";
+    if (level.operations.enabled) {
+        std::cout << "This level also has an operations section: 'submit' runs the traffic simulation and adds an operations score.\n";
+    }
+    std::cout << "New here? Type 'guide' for a step-by-step tour, or 'help' for all commands.\n"
+              << "Quick try: 'auto' fills an optimal plan, 'submit' scores it, 'reset' clears, 'quit' exits.\n\n";
+}
+
+bool wait_for_enter() {
+    std::cout << "\nPress Enter to continue (or type q + Enter to leave the tour)... " << std::flush;
+    std::string line;
+    if (!std::getline(std::cin, line)) {
+        return false;
+    }
+    std::istringstream input(line);
+    std::string word;
+    input >> word;
+    return !(word == "q" || word == "quit"); // empty line = next step
+}
+
+void guided_tour(PlanState& state, const prefix::OperationsOptions& options) {
+    const prefix::Level& level = state.level;
+    std::cout << "\n================ GUIDED TOUR ================\n"
+              << "Step 1/5 — What am I looking at?\n"
+              << "The table above is the level: base block " << prefix::format_prefix(level.base_block)
+              << " and " << level.requests.size() << " subnets, each with a required usable host count (Need).\n"
+              << "Your job: assign every subnet a CIDR prefix inside the base block.\n"
+              << "Usable hosts: /24 = 254, /25 = 126, /26 = 62, /27 = 30, /28 = 14, /31 = 2 (RFC 3021), /32 = 1.\n"
+              << "Scoring: 70% for using as few addresses as possible (extra waste = allocated - optimal),\n"
+              << "30% for route aggregation (two sibling prefixes, e.g. two /25s, merge into one /24 route).\n";
+    if (level.operations.enabled) {
+        std::cout << "This level also simulates traffic after a valid plan: ops score = 100 * delivery rate * min(1, target p95 / p95).\n";
+    }
+    if (!wait_for_enter()) {
+        return;
+    }
+
+    std::cout << "\nStep 2/5 — Let the solver show one optimal allocation.\n"
+              << "The solver sorts blocks largest first and packs them from the start of the base block,\n"
+              << "so every subnet gets the smallest block that fits and stays aligned.\n";
+    if (!auto_fill(state, false)) {
+        return;
+    }
+    print_table(state);
+    if (!wait_for_enter()) {
+        return;
+    }
+
+    std::cout << "\nStep 3/5 — Look at the prefix tree.\n"
+              << "Each line is a prefix node. [aggregated route] marks a block fully covered by its children\n"
+              << "that can be advertised as one route.\n\n"
+              << prefix::format_plan_tree(level, state.allocations());
+    if (!wait_for_enter()) {
+        return;
+    }
+
+    std::cout << "\nStep 4/5 — Submit the plan for scoring.\n"
+              << "submit validates completeness, capacity, overlap and base-block containment, then prints the plan score";
+    if (level.operations.enabled) {
+        std::cout << " and runs the operations simulation";
+    }
+    std::cout << ".\n";
+    if (!wait_for_enter()) {
+        return;
+    }
+    submit_plan(state, options);
+
+    const std::string first_name = level.requests.empty() ? std::string("hq") : level.requests.front().name;
+    const std::string first_prefix =
+        (!state.chosen.empty() && state.chosen.front().has_value())
+            ? prefix::format_prefix(*state.chosen.front())
+            : std::string("<cidr>");
+    std::cout << "\nStep 5/5 — Your turn!\n"
+              << "The plan stays on the board so you can inspect it. Try:\n"
+              << "  reset                       clear everything and plan by hand\n"
+              << "  alloc " << first_name << " " << first_prefix << "   allocate a prefix to a subnet\n"
+              << "  unalloc " << first_name << "                  remove one allocation\n"
+              << "  tree / list / submit        inspect / check / score\n"
+              << "  auto                        refill the optimal plan\n"
+              << "  quit                        exit\n"
+              << "Tour finished — back to the normal prompt.\n";
 }
 
 void print_usage(const char* program) {
@@ -256,8 +383,7 @@ int main(int argc, char** argv) {
         return 0;
     }
 
-    std::cout << "== Prefix / 前缀 — VLSM planner (v2) ==\n"
-              << "Type 'help' for commands.\n\n";
+    print_welcome_banner(level);
     print_table(state);
 
     std::string line;
@@ -273,31 +399,16 @@ int main(int argc, char** argv) {
             continue;
         }
 
-        if (command == "help") {
+        if (command == "guide" || command == "tutorial" || command == "tour") {
+            guided_tour(state, operations_options);
+        } else if (command == "help") {
             print_help();
         } else if (command == "list" || command == "show") {
             print_table(state);
         } else if (command == "tree") {
             std::cout << prefix::format_plan_tree(level, state.allocations());
         } else if (command == "submit" || command == "check") {
-            print_report(state);
-            const prefix::PlanScore score = prefix::score_plan(level, state.allocations());
-            if (!score.valid) {
-                std::cout << "Plan is not complete or not valid yet.\n";
-            } else if (level.operations.enabled) {
-                const prefix::OperationsReport report =
-                    prefix::evaluate_operations(level, state.allocations(), operations_options);
-                std::cout << "\n" << prefix::format_operations_report(report);
-                if (report.valid_plan && report.stars == 3) {
-                    std::cout << "Perfect plan!\n";
-                } else if (report.valid_plan) {
-                    std::cout << "Plan valid. Improve planning or operations for 3 stars.\n";
-                }
-            } else if (score.stars == 3) {
-                std::cout << "Perfect plan!\n";
-            } else {
-                std::cout << "Plan valid. Reduce extra waste or aggregate more routes for 3 stars.\n";
-            }
+            submit_plan(state, operations_options);
         } else if (command == "run") {
             if (!level.operations.enabled) {
                 std::cout << "this level has no operations config\n";
@@ -306,16 +417,7 @@ int main(int argc, char** argv) {
                 print_operations(state, operations_options);
             }
         } else if (command == "auto") {
-            const prefix::VlsmSolution solution = prefix::solve_vlsm(level);
-            if (!solution.feasible) {
-                std::cout << "solver failed: " << solution.error << "\n";
-            } else {
-                for (std::size_t i = 0; i < state.chosen.size(); ++i) {
-                    state.chosen[i] = solution.allocations[i].prefix;
-                }
-                std::cout << "solver filled " << solution.allocations.size() << " subnets ("
-                          << solution.allocated_addresses << " addresses, "
-                          << solution.aggregated_routes << " aggregated routes)\n";
+            if (auto_fill(state, true)) {
                 print_report(state);
                 if (level.operations.enabled) {
                     print_operations(state, operations_options);
