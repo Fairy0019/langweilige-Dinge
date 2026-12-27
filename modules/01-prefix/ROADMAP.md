@@ -49,8 +49,9 @@
   - [x] 认证：纯 C++ SHA-256/HMAC/PBKDF2-HMAC-SHA256、用户文件 `prefix_lab users add/list`、`--users/--password`、`auth_failed`、登录令牌与连接接管
   - [x] 房间列表：`ROOMS/ROOM_LIST`、`CREATE_ROOM`、`JOIN_ROOM`、`LEAVE_ROOM`，每房间独立回合/排行榜/容量限制
   - [x] 回合计时器：`--round-timeout`、`ROUND timeout_ms`、超时自动 `SCORED(round timeout)` + `ROUND_END reason=timeout`
+  - [x] 中文/English 切换：`--lang zh|en`、`PREFIX_LANG`、默认跟随系统语言；`prefix_plan`/`prefix_client` 交互导览与所有任务 01 CLI 输出中文化
 
-当前测试数：104 个（v0 19 + v1 14 + v2 19 + v3 32 + v4 基础 8 + v4 打磨 12）。
+当前测试数：107 个（v0 19 + v1 14 + v2 19 + v3 32 + v4 基础 8 + v4 打磨 12 + i18n 3）。
 
 ## 三科映射
 

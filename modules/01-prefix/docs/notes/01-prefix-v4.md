@@ -228,11 +228,20 @@ v4 基础联机新增 8 个测试（总数 92）：
 - `test_net_protocol.cpp`（6 个）：转义、消息编解码、坏 payload、大端长度帧、粘包/拆包逐字节、零长度/超大长度拒绝；
 - `test_arena_server.cpp`（2 个）：真实 loopback TCP 的多人整回合流程（注册、开始、权威评分、拒绝缺子网方案、排行榜、心跳、重放、令牌重连、平局判定）以及单人回合 + 心跳超时 + 重连。
 
-v4 打磨轮新增 12 个测试（总数 **104**）：
+v4 打磨轮新增 12 个测试；随后中文化（i18n）新增 3 个测试，总数 **107**：
 
 - `test_crypto_auth.cpp`（6 个）：SHA-256、HMAC-SHA256、PBKDF2-HMAC-SHA256 已知向量，hex/常量时间比较/随机数，密码凭据与验证，用户文件读写与错误行；
 - `test_tls.cpp`（2 个）：真实 SChannel 回环握手 + 加密回显（含证书 pin 成功），以及错误 pin 证书被拒绝；
-- `test_arena_polish.cpp`（4 个）：密码/令牌认证与冒充拒绝、房间创建/加入/满员/离开/隔离回合/重名后缀、回合计时器自动超时结算与下一回合、TLS + 认证 + 回合计分整合。
+- `test_arena_polish.cpp`（4 个）：密码/令牌认证与冒充拒绝、房间创建/加入/满员/离开/隔离回合/重名后缀、回合计时器自动超时结算与下一回合、TLS + 认证 + 回合计分整合；
+- `test_i18n.cpp`（3 个）：`--lang` 解析与参数剥离、非法语言报错、中英文库输出切换并恢复英文。
+
+### 7.5 中文 / English 切换
+
+- `i18n.*` 提供 `Language{English, Chinese}`、`tr("English", "中文")`、`parse_language`、`initialize_language`；
+- 所有任务 01 CLI（`prefix_plan`、`prefix_sim`、`prefix_lab`、`prefix_server`、`prefix_client`）启动时扫描 `--lang zh|en` / `--lang=zh` 并把它从参数列表中移除；没有 `--lang` 时读环境变量 `PREFIX_LANG`；再没有就调用 Windows `GetUserDefaultUILanguage()`，中文系统默认中文，其他默认英文；
+- 程序调用 `setup_console_utf8()` 把控制台切到 UTF-8，MSVC 编译选项加 `/utf-8`，保证中文正常显示；
+- 库层（`format_stats`、`format_score`、`format_plan_tree`、`format_operations_report` 及常见校验错误）内部也使用 `tr()`，所以 `prefix_sim`/`prefix_plan` 的报告会一起中文化；测试默认语言固定为英文，避免受系统语言影响；
+- 交互导览（`prefix_plan` 的 `guide`、`prefix_client` 的快速指南/关卡摘要）全部中文化。
 
 ## 10. 自测题
 

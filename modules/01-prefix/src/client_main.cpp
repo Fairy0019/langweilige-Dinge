@@ -1,3 +1,4 @@
+#include "prefix/i18n.hpp"
 #include "prefix/level.hpp"
 #include "prefix/net_protocol.hpp"
 #include "prefix/tcp_socket.hpp"
@@ -18,6 +19,8 @@
 
 namespace {
 
+using prefix::tr;
+
 struct ClientState {
     std::unique_ptr<prefix::net::Transport> transport;
     prefix::net::FrameDecoder decoder;
@@ -37,19 +40,28 @@ struct ClientState {
 };
 
 void print_usage(const char* program) {
-    std::cout << "Usage: " << program << " [options]\n"
+    std::cout << tr("Usage: ", "用法：") << program << tr(" [options]\n", " [选项]\n")
               << "\n"
-              << "Options:\n"
-              << "  --host <addr>      server host (default 127.0.0.1)\n"
-              << "  --port <N>         server port (default 5555)\n"
-              << "  --name <name>      player name (default player)\n"
-              << "  --password <pw>    password for servers with authentication\n"
-              << "  --room <id>        join this room id in HELLO (default: lobby)\n"
-              << "  --tls              connect using TLS 1.2 (requires server --tls)\n"
-              << "  --cacert <file>    server certificate (PEM) to pin when using TLS\n"
-              << "  --insecure         with --tls: skip certificate pinning (demo only)\n"
-              << "  --auto             connect, start/join a round, solve optimally, submit and exit\n"
-              << "  --help             show this help\n";
+              << tr("Options:\n", "选项：\n")
+              << tr("  --lang <en|zh>     output language (default: system UI language)\n",
+                    "  --lang <en|zh>     输出语言（默认跟随系统界面语言）\n")
+              << tr("  --host <addr>      server host (default 127.0.0.1)\n",
+                    "  --host <地址>      服务端地址（默认 127.0.0.1）\n")
+              << tr("  --port <N>         server port (default 5555)\n", "  --port <N>         服务端端口（默认 5555）\n")
+              << tr("  --name <name>      player name (default player)\n", "  --name <名字>      玩家名字（默认 player）\n")
+              << tr("  --password <pw>    password for servers with authentication\n",
+                    "  --password <密码>  认证模式服务端的密码\n")
+              << tr("  --room <id>        join this room id in HELLO (default: lobby)\n",
+                    "  --room <id>        登录时加入指定房间（默认进入大厅）\n")
+              << tr("  --tls              connect using TLS 1.2 (requires server --tls)\n",
+                    "  --tls              使用 TLS 1.2 连接（服务端需开启 --tls）\n")
+              << tr("  --cacert <file>    server certificate (PEM) to pin when using TLS\n",
+                    "  --cacert <文件>    使用 TLS 时要固定的服务器证书（PEM）\n")
+              << tr("  --insecure         with --tls: skip certificate pinning (demo only)\n",
+                    "  --insecure         配合 --tls：跳过证书校验（仅演示用）\n")
+              << tr("  --auto             connect, start/join a round, solve optimally, submit and exit\n",
+                    "  --auto             连接后自动开始/加入回合、求解、提交并退出\n")
+              << tr("  --help             show this help\n", "  --help             显示本帮助\n");
 }
 
 bool parse_u64(const std::string& text, std::uint64_t& out) {
@@ -79,18 +91,47 @@ bool send_message(ClientState& state, const prefix::net::Message& message) {
         const std::vector<std::uint8_t> frame = prefix::net::encode_frame(prefix::net::encode_message(message));
         return state.transport && state.transport->send_all(frame.data(), frame.size());
     } catch (const std::exception& e) {
-        std::cerr << "[client] encode error: " << e.what() << "\n";
+        std::cerr << tr("[client] encode error: ", "[客户端] 编码错误：") << e.what() << "\n";
         return false;
     }
+}
+
+void print_client_guide(const ClientState& state) {
+    std::cout << "\n" << tr("================ QUICK GUIDE ================\n",
+                            "================ 快速指南 ================\n");
+    if (!state.current_level_text.empty()) {
+        std::cout << tr("A round is already running in your room.\n",
+                        "你所在的房间正在回合中。\n")
+                  << tr("  1) Type 'auto' to solve the level and submit an optimal plan.\n",
+                        "  1) 输入 auto：本地求解并提交最优方案。\n")
+                  << tr("  2) Or type 'showlevel' to see the subnets, then 'submit <subnet>=<cidr> ...'.\n",
+                        "  2) 或者输入 showlevel 看子网，再输入 submit 子网=前缀 ... 手动提交。\n")
+                  << tr("  3) Wait for [server] SCORED and [server] ROUND_END.\n",
+                        "  3) 等待服务端返回 SCORED（评分）和 ROUND_END（回合结束）。\n");
+    } else {
+        std::cout << tr("1) Type 'rooms' to see rooms (default room 1 = lobby).\n",
+                        "1) 输入 rooms 查看房间列表（默认房间 1 = lobby 大厅）。\n")
+                  << tr("2) Optional: one player types 'create office'; others type 'join 2' (use the id from ROOM_LIST).\n",
+                        "2) 可选：一名玩家输入 create office；其他人输入 join 2（房间号以 ROOM_LIST 为准）。\n")
+                  << tr("3) One player types 'start'; everyone in that room receives [server] ROUND.\n",
+                        "3) 任意一名玩家输入 start；同房间的所有人会收到 ROUND。\n")
+                  << tr("4) Each player types 'auto' to solve and submit (or 'showlevel' then 'submit hq=... branch-a=...').\n",
+                        "4) 每个人输入 auto 自动求解并提交（也可以 showlevel 后手动 submit 子网=前缀 ...）。\n")
+                  << tr("5) After [server] SCORED / [server] ROUND_END: 'replay' shows submissions, 'start' plays another round.\n",
+                        "5) 看到 SCORED / ROUND_END 后：replay 看提交记录，start 再来一回合。\n");
+    }
+    std::cout << tr("Commands: rooms | create <name> | join <id> | leave | start | auto | showlevel | submit | heartbeat | replay | help | quit\n",
+                    "命令：rooms 房间列表 | create 房间名 | join 房间号 | leave 离开 | start 开始 | auto 自动求解提交 | showlevel 看关卡 | submit 手动提交 | heartbeat 心跳 | replay 重放 | help 帮助 | quit 退出\n")
+              << "=============================================\n\n";
 }
 
 void handle_server_message(ClientState& state, const prefix::net::Message& message) {
     std::cout << "[server] " << message.type;
     for (const auto& entry : message.fields) {
         if (entry.first == "level") {
-            std::cout << " level=<" << entry.second.size() << " chars>";
+            std::cout << " level=<" << entry.second.size() << tr(" chars>", " 字符>");
         } else if (entry.first == "data") {
-            std::cout << " data=<" << entry.second.size() << " chars>";
+            std::cout << " data=<" << entry.second.size() << tr(" chars>", " 字符>");
         } else {
             std::cout << " " << entry.first << "=" << entry.second;
         }
@@ -104,22 +145,25 @@ void handle_server_message(ClientState& state, const prefix::net::Message& messa
         state.name = message.get("name", state.name);
         state.current_room = parse_int(message.get("room"), 0);
         state.current_room_name = message.get("room_name");
-        std::cout << "[client] You are " << state.name << " (id=" << state.id << ") in room "
-                  << state.current_room << " (" << state.current_room_name << ").\n";
+        std::cout << tr("[client] You are ", "[客户端] 你是 ") << state.name << tr(" (id=", "（id=") << state.id
+                  << tr(") in room ", "），当前房间 ") << state.current_room << " ("
+                  << state.current_room_name << tr(").\n", "）。\n");
     } else if (message.type == "ROOM_JOINED") {
         state.current_room = parse_int(message.get("room"), 0);
         state.current_room_name = message.get("name");
-        std::cout << "[client] Now in room " << state.current_room << " (" << state.current_room_name
-                  << "). ";
+        std::cout << tr("[client] Now in room ", "[客户端] 已进入房间 ") << state.current_room << " ("
+                  << state.current_room_name << "). ";
         if (message.get("phase") == "waiting") {
-            std::cout << "Type 'start' to begin a round.\n";
+            std::cout << tr("Type 'start' to begin a round.\n", "输入 start 开始一回合。\n");
         } else {
-            std::cout << "A round is running here; type 'auto' to solve and submit.\n";
+            std::cout << tr("A round is running here; type 'auto' to solve and submit.\n",
+                            "这个房间正在回合中，输入 auto 自动求解并提交。\n");
         }
     } else if (message.type == "LEFT_ROOM") {
         state.current_room = 0;
         state.current_room_name.clear();
-        std::cout << "[client] You left the room. Use 'rooms' + 'join <id>' or 'create <name>' to enter another room.\n";
+        std::cout << tr("[client] You left the room. Use 'rooms' + 'join <id>' or 'create <name>' to enter another room.\n",
+                        "[客户端] 你已离开房间。输入 rooms 再用 join 房间号 或 create 房间名 进入其他房间。\n");
     } else if (message.type == "ROUND") {
         state.got_round = true;
         state.got_scored = false;
@@ -128,15 +172,17 @@ void handle_server_message(ClientState& state, const prefix::net::Message& messa
         state.current_level_text = message.get("level");
         try {
             const prefix::Level level = prefix::parse_level(state.current_level_text);
-            std::cout << "[client] Level " << level.name << ": base "
-                      << prefix::format_prefix(level.base_block) << "; subnets:";
+            std::cout << tr("[client] Level ", "[客户端] 关卡 ") << level.name << tr(": base ", "：基地址块 ")
+                      << prefix::format_prefix(level.base_block) << tr("; subnets:", "；子网：");
             for (const prefix::SubnetRequest& request : level.requests) {
-                std::cout << " " << request.name << "(" << request.required_hosts << ")";
+                std::cout << " " << request.name << "(" << request.required_hosts << tr(" hosts", " 台") << ")";
             }
-            std::cout << "\n[client] Type 'auto' to solve and submit, 'showlevel' for the full level text,\n"
-                      << "         or 'submit <subnet>=<cidr> ...' to do it by hand.\n";
+            std::cout << "\n"
+                      << tr("[client] Type 'auto' to solve and submit, 'showlevel' for the full level text,\n         or 'submit <subnet>=<cidr> ...' to do it by hand.\n",
+                            "[客户端] 输入 auto 自动求解并提交；输入 showlevel 查看完整关卡文本；\n         也可以输入 submit 子网=前缀 ... 手动提交。\n");
         } catch (const std::exception&) {
-            std::cout << "[client] Type 'auto' to solve and submit, or 'showlevel' for the level text.\n";
+            std::cout << tr("[client] Type 'auto' to solve and submit, or 'showlevel' for the level text.\n",
+                            "[客户端] 输入 auto 自动求解并提交，输入 showlevel 查看关卡文本。\n");
         }
     } else if (message.type == "SCORED") {
         state.got_scored = true;
@@ -144,13 +190,14 @@ void handle_server_message(ClientState& state, const prefix::net::Message& messa
         state.got_round_end = true;
         const std::string winner = message.get("winner");
         if (winner == state.name) {
-            std::cout << "[client] You win this round!\n";
+            std::cout << tr("[client] You win this round!\n", "[客户端] 这一回合你赢了！\n");
         } else if (winner == "draw") {
-            std::cout << "[client] This round is a draw.\n";
+            std::cout << tr("[client] This round is a draw.\n", "[客户端] 这一回合平局。\n");
         } else {
-            std::cout << "[client] " << winner << " wins this round.\n";
+            std::cout << tr("[client] ", "[客户端] ") << winner << tr(" wins this round.\n", " 赢得这一回合。\n");
         }
-        std::cout << "[client] Type 'start' for another round, 'rooms' for rooms, 'replay' to review, 'quit' to exit.\n";
+        std::cout << tr("[client] Type 'start' for another round, 'rooms' for rooms, 'replay' to review, 'quit' to exit.\n",
+                        "[客户端] 输入 start 再来一回合，rooms 看房间，replay 看提交记录，quit 退出。\n");
     } else if (message.type == "REPLAY") {
         std::cout << message.get("data") << "\n";
     } else if (message.type == "ERROR") {
@@ -160,30 +207,12 @@ void handle_server_message(ClientState& state, const prefix::net::Message& messa
     }
 }
 
-void print_client_guide(const ClientState& state) {
-    std::cout << "\n================ QUICK GUIDE ================\n";
-    if (!state.current_level_text.empty()) {
-        std::cout << "A round is already running in your room.\n"
-                  << "  1) Type 'auto' to solve the level and submit an optimal plan.\n"
-                  << "  2) Or type 'showlevel' to see the subnets, then 'submit <subnet>=<cidr> ...'.\n"
-                  << "  3) Wait for [server] SCORED and [server] ROUND_END.\n";
-    } else {
-        std::cout << "1) Type 'rooms' to see rooms (default room 1 = lobby).\n"
-                  << "2) Optional: one player types 'create office'; others type 'join 2' (use the id from ROOM_LIST).\n"
-                  << "3) One player types 'start'; everyone in that room receives [server] ROUND.\n"
-                  << "4) Each player types 'auto' to solve and submit (or 'showlevel' then 'submit hq=... branch-a=...').\n"
-                  << "5) After [server] SCORED / [server] ROUND_END: 'replay' shows submissions, 'start' plays another round.\n";
-    }
-    std::cout << "Commands: rooms | create <name> | join <id> | leave | start | auto | showlevel | submit | heartbeat | replay | help | quit\n"
-              << "=============================================\n\n";
-}
-
 bool process_incoming(ClientState& state) {
     while (state.decoder.has_frame()) {
         const std::string payload = state.decoder.pop_frame();
         const std::optional<prefix::net::Message> message = prefix::net::decode_message(payload);
         if (!message.has_value()) {
-            std::cerr << "[client] bad message from server\n";
+            std::cerr << tr("[client] bad message from server\n", "[客户端] 收到无法解析的服务端消息\n");
             continue;
         }
         handle_server_message(state, *message);
@@ -195,7 +224,6 @@ bool process_incoming(ClientState& state) {
     return true;
 }
 
-// Reads and prints server messages for up to duration_ms.
 bool pump_for(ClientState& state, int duration_ms) {
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(duration_ms);
     char buffer[4096];
@@ -267,7 +295,8 @@ bool interactive_auto(ClientState& state) {
             return false;
         }
         if (!pump_until(state, [](const ClientState& s) { return s.got_round || s.closed; }, 2500)) {
-            std::cout << "[client] no ROUND received (is another round active? try 'showlevel' or 'start')\n";
+            std::cout << tr("[client] no ROUND received (is another round active? try 'showlevel' or 'start')\n",
+                            "[客户端] 没收到 ROUND（可能当前有回合正在进行？试试 showlevel 或 start）\n");
             return false;
         }
         if (!state.got_round) {
@@ -279,14 +308,15 @@ bool interactive_auto(ClientState& state) {
 
 bool submit_optimal_plan(ClientState& state) {
     if (state.current_level_text.empty()) {
-        std::cout << "[client] no round yet; type 'start' or 'auto' first\n";
+        std::cout << tr("[client] no round yet; type 'start' or 'auto' first\n",
+                        "[客户端] 还没有回合；先输入 start 或 auto\n");
         return false;
     }
     try {
         const prefix::Level level = prefix::parse_level(state.current_level_text);
         const prefix::VlsmSolution solution = prefix::solve_vlsm(level);
         if (!solution.feasible) {
-            std::cout << "[client] solver failed: " << solution.error << "\n";
+            std::cout << tr("[client] solver failed: ", "[客户端] 求解失败：") << solution.error << "\n";
             return false;
         }
         prefix::net::Message submit;
@@ -296,7 +326,7 @@ bool submit_optimal_plan(ClientState& state) {
         }
         return send_message(state, submit);
     } catch (const std::exception& e) {
-        std::cout << "[client] auto solve error: " << e.what() << "\n";
+        std::cout << tr("[client] auto solve error: ", "[客户端] 自动求解出错：") << e.what() << "\n";
         return false;
     }
 }
@@ -312,7 +342,7 @@ int auto_play(ClientState& state) {
             return 1;
         }
         if (!pump_until(state, [](const ClientState& s) { return s.got_round; }, 5000)) {
-            std::cerr << "[client] timed out waiting for ROUND\n";
+            std::cerr << tr("[client] timed out waiting for ROUND\n", "[客户端] 等待 ROUND 超时\n");
             return 1;
         }
     }
@@ -321,9 +351,11 @@ int auto_play(ClientState& state) {
     }
     if (!pump_until(state, [](const ClientState& s) { return s.got_scored && s.got_round_end; }, 5000)) {
         if (state.got_scored) {
-            std::cout << "[client] plan scored; waiting for other players to finish the round\n";
+            std::cout << tr("[client] plan scored; waiting for other players to finish the round\n",
+                            "[客户端] 方案已评分，正在等其他玩家完成本回合\n");
         } else {
-            std::cerr << "[client] timed out waiting for SCORED/ROUND_END\n";
+            std::cerr << tr("[client] timed out waiting for SCORED/ROUND_END\n",
+                            "[客户端] 等待 SCORED/ROUND_END 超时\n");
         }
         return 1;
     }
@@ -333,6 +365,15 @@ int auto_play(ClientState& state) {
 } // namespace
 
 int main(int argc, char** argv) {
+    std::vector<std::string> args;
+    try {
+        args = prefix::initialize_language(argc, argv);
+    } catch (const std::exception& e) {
+        std::cerr << "error: " << e.what() << "\n";
+        return 2;
+    }
+    prefix::setup_console_utf8();
+
     std::string host = "127.0.0.1";
     std::uint64_t port = 5555;
     std::string name = "player";
@@ -343,56 +384,57 @@ int main(int argc, char** argv) {
     bool use_tls = false;
     bool insecure = false;
 
-    for (int i = 1; i < argc; ++i) {
-        const std::string arg = argv[i];
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        const std::string& arg = args[i];
         if (arg == "--help" || arg == "-h") {
             print_usage(argv[0]);
             return 0;
         }
         if (arg == "--host") {
-            if (i + 1 >= argc) {
-                std::cerr << "error: --host requires a value\n";
+            if (i + 1 >= args.size()) {
+                std::cerr << tr("error: --host requires a value\n", "错误：--host 需要一个值\n");
                 return 2;
             }
-            host = argv[++i];
+            host = args[++i];
         } else if (arg == "--port") {
-            if (i + 1 >= argc || !parse_u64(argv[++i], port) || port > 65535) {
-                std::cerr << "error: --port requires an integer in [0, 65535]\n";
+            if (i + 1 >= args.size() || !parse_u64(args[++i], port) || port > 65535) {
+                std::cerr << tr("error: --port requires an integer in [0, 65535]\n",
+                                "错误：--port 需要 0 到 65535 的整数\n");
                 return 2;
             }
         } else if (arg == "--name") {
-            if (i + 1 >= argc) {
-                std::cerr << "error: --name requires a value\n";
+            if (i + 1 >= args.size()) {
+                std::cerr << tr("error: --name requires a value\n", "错误：--name 需要一个值\n");
                 return 2;
             }
-            name = argv[++i];
+            name = args[++i];
         } else if (arg == "--password") {
-            if (i + 1 >= argc) {
-                std::cerr << "error: --password requires a value\n";
+            if (i + 1 >= args.size()) {
+                std::cerr << tr("error: --password requires a value\n", "错误：--password 需要一个值\n");
                 return 2;
             }
-            password = argv[++i];
+            password = args[++i];
         } else if (arg == "--room") {
             std::uint64_t value = 0;
-            if (i + 1 >= argc || !parse_u64(argv[++i], value) || value == 0 || value > 1000000) {
-                std::cerr << "error: --room requires a positive integer\n";
+            if (i + 1 >= args.size() || !parse_u64(args[++i], value) || value == 0 || value > 1000000) {
+                std::cerr << tr("error: --room requires a positive integer\n", "错误：--room 需要一个正整数\n");
                 return 2;
             }
             room = static_cast<int>(value);
         } else if (arg == "--tls") {
             use_tls = true;
         } else if (arg == "--cacert") {
-            if (i + 1 >= argc) {
-                std::cerr << "error: --cacert requires a file path\n";
+            if (i + 1 >= args.size()) {
+                std::cerr << tr("error: --cacert requires a file path\n", "错误：--cacert 需要一个文件路径\n");
                 return 2;
             }
-            cacert = argv[++i];
+            cacert = args[++i];
         } else if (arg == "--insecure") {
             insecure = true;
         } else if (arg == "--auto") {
             auto_mode = true;
         } else {
-            std::cerr << "error: unknown option " << arg << "\n";
+            std::cerr << tr("error: unknown option ", "错误：未知选项 ") << arg << "\n";
             print_usage(argv[0]);
             return 2;
         }
@@ -401,7 +443,8 @@ int main(int argc, char** argv) {
     prefix::net::TcpSocket raw_socket;
     std::string error;
     if (!raw_socket.connect(host, static_cast<std::uint16_t>(port), &error)) {
-        std::cerr << "error: cannot connect to " << host << ":" << port << ": " << error << "\n";
+        std::cerr << tr("error: cannot connect to ", "错误：无法连接到 ") << host << ":" << port
+                  << "：" << error << "\n";
         return 1;
     }
 
@@ -410,28 +453,33 @@ int main(int argc, char** argv) {
     if (use_tls) {
 #ifdef PREFIX_HAS_TLS
         if (cacert.empty() && !insecure) {
-            std::cerr << "error: TLS requires --cacert <server.crt> (or --insecure for a demo)\n";
+            std::cerr << tr("error: TLS requires --cacert <server.crt> (or --insecure for a demo)\n",
+                            "错误：使用 TLS 时需要 --cacert <server.crt>（或演示时用 --insecure）\n");
             return 2;
         }
         auto client_context = std::make_shared<prefix::net::TlsClientContext>(cacert, insecure, &error);
         if (client_context->impl() == nullptr) {
-            std::cerr << "error: cannot initialize TLS client: " << error << "\n";
+            std::cerr << tr("error: cannot initialize TLS client: ", "错误：TLS 客户端初始化失败：")
+                      << error << "\n";
             return 1;
         }
         auto tls = std::make_unique<prefix::net::TlsTransport>(std::move(raw_socket), client_context, host);
         if (!tls->handshake(5000, &error)) {
-            std::cerr << "error: TLS handshake failed: " << error << "\n";
+            std::cerr << tr("error: TLS handshake failed: ", "错误：TLS 握手失败：") << error << "\n";
             return 1;
         }
         state.transport = std::move(tls);
-        std::cout << "Connected to " << host << ":" << port << " as " << name << " (TLS)\n";
+        std::cout << tr("Connected to ", "已连接到 ") << host << ":" << port << tr(" as ", "，名字 ")
+                  << name << tr(" (TLS)\n", "（TLS 加密）\n");
 #else
-        std::cerr << "error: TLS support not built (configure with PREFIX_ENABLE_TLS=ON on Windows)\n";
+        std::cerr << tr("error: TLS support not built (configure with PREFIX_ENABLE_TLS=ON on Windows)\n",
+                        "错误：构建时未启用 TLS（Windows 上配置 PREFIX_ENABLE_TLS=ON）\n");
         return 1;
 #endif
     } else {
         state.transport = std::make_unique<prefix::net::TcpTransport>(std::move(raw_socket));
-        std::cout << "Connected to " << host << ":" << port << " as " << name << "\n";
+        std::cout << tr("Connected to ", "已连接到 ") << host << ":" << port << tr(" as ", "，名字 ")
+                  << name << tr(" (plain TCP)\n", "（明文 TCP）\n");
     }
 
     prefix::net::Message hello;
@@ -444,21 +492,23 @@ int main(int argc, char** argv) {
         hello.fields["room"] = std::to_string(*room);
     }
     if (!send_message(state, hello)) {
-        std::cerr << "error: failed to send HELLO\n";
+        std::cerr << tr("error: failed to send HELLO\n", "错误：发送 HELLO 失败\n");
         return 1;
     }
     if (!pump_until(state,
                     [](const ClientState& s) { return s.got_welcome || s.auth_failed || s.closed; },
                     4000)) {
-        std::cerr << "error: timed out waiting for WELCOME\n";
+        std::cerr << tr("error: timed out waiting for WELCOME\n", "错误：等待 WELCOME 超时\n");
         return 1;
     }
     if (!state.got_welcome) {
-        std::cerr << "error: server rejected HELLO (authentication failed)\n";
+        std::cerr << tr("error: server rejected HELLO (authentication failed)\n",
+                        "错误：服务端拒绝了 HELLO（认证失败）\n");
         return 1;
     }
     if (state.got_round && !state.current_level_text.empty()) {
-        std::cout << "[client] a round is already in progress; ROUND received\n";
+        std::cout << tr("[client] a round is already in progress; ROUND received\n",
+                        "[客户端] 当前回合正在进行中，已收到 ROUND\n");
     }
 
     if (auto_mode) {
@@ -493,7 +543,8 @@ int main(int argc, char** argv) {
             print_client_guide(state);
         } else if (command == "showlevel" || command == "level") {
             if (state.current_level_text.empty()) {
-                std::cout << "no round yet; type 'start' or 'auto' first\n";
+                std::cout << tr("no round yet; type 'start' or 'auto' first\n",
+                                "还没有回合；先输入 start 或 auto\n");
             } else {
                 std::cout << state.current_level_text;
                 if (state.current_level_text.empty() || state.current_level_text.back() != '\n') {
@@ -516,7 +567,7 @@ int main(int argc, char** argv) {
                 any = true;
             }
             if (!ok || !any) {
-                std::cout << "usage: submit <subnet>=<cidr> ...\n";
+                std::cout << tr("usage: submit <subnet>=<cidr> ...\n", "用法：submit 子网=前缀 ...\n");
                 continue;
             }
             if (send_message(state, message)) {
@@ -545,7 +596,7 @@ int main(int argc, char** argv) {
             std::string room_name;
             input >> room_name;
             if (room_name.empty()) {
-                std::cout << "usage: create <name>\n";
+                std::cout << tr("usage: create <name>\n", "用法：create 房间名\n");
                 continue;
             }
             prefix::net::Message message;
@@ -558,7 +609,7 @@ int main(int argc, char** argv) {
             std::string room_id;
             input >> room_id;
             if (room_id.empty()) {
-                std::cout << "usage: join <room-id>\n";
+                std::cout << tr("usage: join <room-id>\n", "用法：join 房间号\n");
                 continue;
             }
             prefix::net::Message message;
@@ -574,12 +625,12 @@ int main(int argc, char** argv) {
                 pump_for(state, 300);
             }
         } else if (command == "help") {
-            std::cout << "Commands: rooms | create <name> | join <id> | leave | start | auto | showlevel | submit <subnet>=<cidr> ... | heartbeat | replay | guide | quit\n"
-                      << "Typical flow: one player 'start' -> everyone 'auto' -> read SCORED / ROUND_END -> 'replay'.\n";
+            print_client_guide(state);
         } else if (command == "quit" || command == "exit") {
             break;
         } else {
-            std::cout << "unknown command: " << command << " (type help)\n";
+            std::cout << tr("unknown command: ", "未知命令：") << command
+                      << tr(" (type help)\n", "（输入 help 查看帮助）\n");
         }
     }
     return 0;

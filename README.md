@@ -40,7 +40,7 @@ $cmake = "C:\游戏制作\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin
 modules\01-prefix\build\Release\prefix_plan.exe --auto
 ```
 
-第一次玩任务 01：先看 [`modules/01-prefix/docs/TUTORIAL.md`](modules/01-prefix/docs/TUTORIAL.md)（一步步引导）；完整玩法、关卡/场景格式和输出示例见 [`modules/01-prefix/README.md`](modules/01-prefix/README.md)。
+第一次玩任务 01：先看 [`modules/01-prefix/docs/TUTORIAL.md`](modules/01-prefix/docs/TUTORIAL.md)（一步步引导）；完整玩法、关卡/场景格式和输出示例见 [`modules/01-prefix/README.md`](modules/01-prefix/README.md)。任务 01 的所有程序都支持中文/英文切换：默认跟随系统语言，也可加 `--lang zh` / `--lang en` 或设置 `PREFIX_LANG` 环境变量。
 
 ## 目录约定
 

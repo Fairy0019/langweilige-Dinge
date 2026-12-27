@@ -16,6 +16,23 @@ powershell -ExecutionPolicy Bypass -File modules\01-prefix\build.ps1
 
 看到 `100% tests passed` 就好。所有程序都在 `modules\01-prefix\build\Release\`。
 
+### 0.5 中文 / English 切换
+
+所有任务 01 的程序（`prefix_plan`、`prefix_sim`、`prefix_lab`、`prefix_server`、`prefix_client`）都支持：
+
+- **默认跟随系统界面语言**：中文 Windows 自动显示中文，其他系统自动英文；
+- **命令行切换**：加 `--lang zh` 或 `--lang en`（可以放在任意位置）；
+- **环境变量**：`$env:PREFIX_LANG = "zh"` 或 `"en"`（优先级低于 `--lang`）。
+
+```powershell
+# 强制中文
+.\modules\01-prefix\build\Release\prefix_plan.exe --lang zh
+# 强制英文（本文档里的示例输出都是英文模式）
+.\modules\01-prefix\build\Release\prefix_plan.exe --lang en
+# 只对当前 PowerShell 窗口生效
+$env:PREFIX_LANG = "zh"
+```
+
 ---
 
 ## 1. 单机规划：`prefix_plan`

@@ -6,6 +6,8 @@
 >
 > **第一次启动、不知道敲什么？看 [`docs/TUTORIAL.md`](docs/TUTORIAL.md)**：从构建到单机 `guide` 导览、再到联机对战的逐步引导。`prefix_plan` 和 `prefix_client` 启动后也都会直接提示下一步该做什么。
 
+**语言 / Language**：所有程序默认跟随系统界面语言（中文系统自动中文，其他自动英文），也可以显式切换：`--lang zh` 或 `--lang en`，或者设置环境变量 `PREFIX_LANG=zh|en`（优先级：`--lang` > `PREFIX_LANG` > 系统语言）。下面的示例输出为英文模式（`--lang en`）。
+
 **定位**：写一个网络管理员的小游戏/模拟器。
 
 - **v1**：VLSM 子网规划解谜——给定地址块和子网主机需求，在二叉前缀树上切分地址空间，按地址浪费和路由聚合评分。
@@ -23,7 +25,7 @@ v3 与 v4 均已落地；任务 02/03 仍处于规划中。
 在仓库根目录执行：
 
 ```powershell
-# 构建 + 跑测试（104 个）
+# 构建 + 跑测试（107 个）
 powershell -ExecutionPolicy Bypass -File modules\01-prefix\build.ps1
 
 # 构建 + 跑测试 + 自动求解 vlsm-101 规划关卡
@@ -40,7 +42,7 @@ powershell -ExecutionPolicy Bypass -File modules\01-prefix\build.ps1 -Run
 - `modules/01-prefix/build/Release/prefix_lab.exe` — 概率、DNS、CDN、IPv6、STP/VLAN 实验工具
 - `modules/01-prefix/build/Release/prefix_server.exe` — v4 权威房间/排行榜服务端
 - `modules/01-prefix/build/Release/prefix_client.exe` — v4 终端客户端（交互 / `--auto`）
-- `modules/01-prefix/build/Release/prefix_tests.exe` — 104 个单元测试
+- `modules/01-prefix/build/Release/prefix_tests.exe` — 107 个单元测试
 
 ## v4：局域网联机（权威房间/排行榜 + TLS/认证/房间/计时器）
 
@@ -390,7 +392,7 @@ modules/01-prefix/
 ├── certs/                  # 仅测试用的自签证书（PEM/PFX），见 certs/README.md
 ├── include/prefix/         # 头文件（ip, ipv6, trie, heap, ring buffer, topology, routing, routing_protocols, vlan_stp, traffic, stats, scenario, simulator, level, vlsm, operations, domain_tree, lru_cache, crypto, auth, net_protocol, tcp_socket, transport, tls_socket, arena_server）
 ├── src/                    # 核心库 + prefix_sim / prefix_plan / prefix_lab / prefix_server / prefix_client 入口
-├── tests/                  # 104 个单元测试 + 轻量断言框架
+├── tests/                  # 107 个单元测试 + 轻量断言框架
 ├── levels/
 │   ├── vlsm-101.net        # 纯规划关卡
 │   ├── branch-office.net   # 规划 + 运营关卡

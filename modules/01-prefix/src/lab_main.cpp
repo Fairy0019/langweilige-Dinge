@@ -1,5 +1,6 @@
 #include "prefix/auth.hpp"
 #include "prefix/domain_tree.hpp"
+#include "prefix/i18n.hpp"
 #include "prefix/ipv6_trie.hpp"
 #include "prefix/lru_cache.hpp"
 #include "prefix/stats.hpp"
@@ -21,29 +22,51 @@
 
 namespace {
 
+using prefix::tr;
+
 void print_usage(const char* program) {
-    std::cout << "Usage: " << program << " <command> [args]\n"
+    std::cout << tr("Usage: ", "用法：") << program << tr(" <command> [args]\n", " <子命令> [参数]\n")
               << "\n"
-              << "Commands:\n"
-              << "  mmpp <low_pps> <high_pps> <q_low_to_high> <q_high_to_low> <samples> <seed>\n"
-              << "      compare the analytic MMPP average rate with simulation\n"
-              << "  chi-square <bins> <samples> <seed>\n"
-              << "      chi-square uniformity test on mt19937_64 draws\n"
-              << "  zipf <exponent> <ranks> <samples> <seed>\n"
-              << "      compare theoretical Zipf weights with sampled frequencies\n"
-              << "  dns\n"
-              << "      resolve names in a small DNS-style domain tree (exact + wildcard)\n"
-              << "  cdn <capacity> <objects> <requests> <zipf_exponent> <seed>\n"
-              << "      simulate an LRU cache over a Zipf request stream\n"
-              << "  ipv6\n"
-              << "      longest-prefix match demo on a 128-bit IPv6 prefix trie\n"
-              << "  stp\n"
-              << "      STP spanning tree (Kruskal + union-find) and VLAN reachability demo\n"
-              << "  users add <file> <name> <password> [iterations]\n"
-              << "      add a user (PBKDF2-HMAC-SHA256) to a users file for prefix_server --users\n"
-              << "  users list <file>\n"
-              << "      list users in a users file\n"
-              << "  help\n";
+              << tr("Global option: --lang <en|zh>  output language (or env PREFIX_LANG)\n\n",
+                    "全局选项：--lang <en|zh>  输出语言（也可用环境变量 PREFIX_LANG）\n\n")
+              << tr("Commands:\n", "子命令：\n")
+              << tr("  mmpp <low_pps> <high_pps> <q_low_to_high> <q_high_to_low> <samples> <seed>\n"
+                    "      compare the analytic MMPP average rate with simulation\n",
+                    "  mmpp <低速率> <高速率> <低→高转移率> <高→低转移率> <样本数> <种子>\n"
+                    "      对比 MMPP 理论平均速率与模拟平均速率\n")
+              << tr("  chi-square <bins> <samples> <seed>\n"
+                    "      chi-square uniformity test on mt19937_64 draws\n",
+                    "  chi-square <桶数> <样本数> <种子>\n"
+                    "      对 mt19937_64 做卡方均匀性检验\n")
+              << tr("  zipf <exponent> <ranks> <samples> <seed>\n"
+                    "      compare theoretical Zipf weights with sampled frequencies\n",
+                    "  zipf <指数> <排名数> <样本数> <种子>\n"
+                    "      对比 Zipf 理论权重与经验频率\n")
+              << tr("  dns\n"
+                    "      resolve names in a small DNS-style domain tree (exact + wildcard)\n",
+                    "  dns\n"
+                    "      在小 DNS 域名树上演示精确解析与通配符解析\n")
+              << tr("  cdn <capacity> <objects> <requests> <zipf_exponent> <seed>\n"
+                    "      simulate an LRU cache over a Zipf request stream\n",
+                    "  cdn <缓存容量> <对象数> <请求数> <Zipf指数> <种子>\n"
+                    "      在 Zipf 请求流上模拟 LRU 缓存命中率\n")
+              << tr("  ipv6\n"
+                    "      longest-prefix match demo on a 128-bit IPv6 prefix trie\n",
+                    "  ipv6\n"
+                    "      128 位 IPv6 前缀树最长前缀匹配演示\n")
+              << tr("  stp\n"
+                    "      STP spanning tree (Kruskal + union-find) and VLAN reachability demo\n",
+                    "  stp\n"
+                    "      STP 生成树（Kruskal + 并查集）与 VLAN 可达性演示\n")
+              << tr("  users add <file> <name> <password> [iterations]\n"
+                    "      add a user (PBKDF2-HMAC-SHA256) to a users file for prefix_server --users\n",
+                    "  users add <文件> <用户名> <密码> [迭代次数]\n"
+                    "      向用户文件添加账号（PBKDF2-HMAC-SHA256），供 prefix_server --users 使用\n")
+              << tr("  users list <file>\n"
+                    "      list users in a users file\n",
+                    "  users list <文件>\n"
+                    "      列出用户文件中的账号\n")
+              << tr("  help\n", "  help\n");
 }
 
 bool parse_u64(const std::string& text, std::uint64_t& out) {
@@ -76,7 +99,8 @@ bool parse_double(const std::string& text, double& out) {
 
 int run_mmpp(int argc, char** argv) {
     if (argc != 8) {
-        std::cerr << "error: usage: mmpp <low_pps> <high_pps> <q_low_to_high> <q_high_to_low> <samples> <seed>\n";
+        std::cerr << tr("error: usage: mmpp <low_pps> <high_pps> <q_low_to_high> <q_high_to_low> <samples> <seed>\n",
+                        "错误：用法：mmpp <低速率> <高速率> <低→高转移率> <高→低转移率> <样本数> <种子>\n");
         return 2;
     }
     double low = 0.0;
@@ -89,11 +113,12 @@ int run_mmpp(int argc, char** argv) {
         !parse_double(argv[4], q_low_to_high) || q_low_to_high < 0.0 ||
         !parse_double(argv[5], q_high_to_low) || q_high_to_low < 0.0 ||
         !parse_u64(argv[6], samples) || samples == 0 || !parse_u64(argv[7], seed)) {
-        std::cerr << "error: invalid mmpp arguments\n";
+        std::cerr << tr("error: invalid mmpp arguments\n", "错误：mmpp 参数无效\n");
         return 2;
     }
     if (!(q_low_to_high + q_high_to_low > 0.0)) {
-        std::cerr << "error: q_low_to_high + q_high_to_low must be positive\n";
+        std::cerr << tr("error: q_low_to_high + q_high_to_low must be positive\n",
+                        "错误：q_low_to_high + q_high_to_low 必须大于 0\n");
         return 2;
     }
 
@@ -115,18 +140,19 @@ int run_mmpp(int argc, char** argv) {
     const double relative_error = std::fabs(simulated_rate - analytic_rate) / analytic_rate * 100.0;
 
     std::cout << std::fixed << std::setprecision(2);
-    std::cout << "MMPP: low=" << low << " pps, high=" << high << " pps, q_low_to_high="
-              << q_low_to_high << "/s, q_high_to_low=" << q_high_to_low << "/s\n";
-    std::cout << std::setprecision(4) << "pi_high (analytic)  : " << pi_high << "\n";
-    std::cout << std::setprecision(2) << "avg rate (analytic) : " << analytic_rate << " pps\n";
-    std::cout << "avg rate (simulated): " << simulated_rate << " pps\n";
-    std::cout << "relative error      : " << relative_error << "%\n";
+    std::cout << "MMPP: " << tr("low=", "低速率=") << low << " pps, " << tr("high=", "高速率=") << high
+              << " pps, q_low_to_high=" << q_low_to_high << "/s, q_high_to_low=" << q_high_to_low << "/s\n";
+    std::cout << std::setprecision(4) << tr("pi_high (analytic)  : ", "高状态占比（理论） : ") << pi_high << "\n";
+    std::cout << std::setprecision(2) << tr("avg rate (analytic) : ", "平均速率（理论）   : ") << analytic_rate << " pps\n";
+    std::cout << tr("avg rate (simulated): ", "平均速率（模拟）   : ") << simulated_rate << " pps\n";
+    std::cout << tr("relative error      : ", "相对误差           : ") << relative_error << "%\n";
     return 0;
 }
 
 int run_chi_square(int argc, char** argv) {
     if (argc != 5) {
-        std::cerr << "error: usage: chi-square <bins> <samples> <seed>\n";
+        std::cerr << tr("error: usage: chi-square <bins> <samples> <seed>\n",
+                        "错误：用法：chi-square <桶数> <样本数> <种子>\n");
         return 2;
     }
     std::uint64_t bins = 0;
@@ -134,7 +160,7 @@ int run_chi_square(int argc, char** argv) {
     std::uint64_t seed = 0;
     if (!parse_u64(argv[2], bins) || bins < 2 || bins > 1000000 || !parse_u64(argv[3], samples) ||
         samples == 0 || !parse_u64(argv[4], seed)) {
-        std::cerr << "error: invalid chi-square arguments\n";
+        std::cerr << tr("error: invalid chi-square arguments\n", "错误：chi-square 参数无效\n");
         return 2;
     }
 
@@ -147,20 +173,23 @@ int run_chi_square(int argc, char** argv) {
     const prefix::ChiSquareResult result = prefix::chi_square_uniform(counts);
 
     std::cout << std::fixed << std::setprecision(4);
-    std::cout << "Chi-square uniformity test: bins=" << bins << ", samples=" << samples
-              << ", seed=" << seed << "\n";
-    std::cout << "statistic = " << result.statistic << ", df = " << result.degrees_of_freedom
+    std::cout << tr("Chi-square uniformity test: bins=", "卡方均匀性检验：桶数=") << bins
+              << tr(", samples=", "，样本数=") << samples << tr(", seed=", "，种子=") << seed << "\n";
+    std::cout << tr("statistic = ", "统计量 = ") << result.statistic << ", df = " << result.degrees_of_freedom
               << ", p-value = " << result.p_value << "\n";
-    std::cout << "verdict   = "
-              << (result.uniform_at_5pct ? "consistent with uniform (fail to reject at alpha=0.05)"
-                                         : "not uniform at alpha=0.05")
+    std::cout << tr("verdict   = ", "结论       = ")
+              << (result.uniform_at_5pct
+                      ? tr("consistent with uniform (fail to reject at alpha=0.05)",
+                           "与均匀分布一致（alpha=0.05 下不拒绝原假设）")
+                      : tr("not uniform at alpha=0.05", "alpha=0.05 下拒绝均匀分布"))
               << "\n";
     return 0;
 }
 
 int run_zipf(int argc, char** argv) {
     if (argc != 6) {
-        std::cerr << "error: usage: zipf <exponent> <ranks> <samples> <seed>\n";
+        std::cerr << tr("error: usage: zipf <exponent> <ranks> <samples> <seed>\n",
+                        "错误：用法：zipf <指数> <排名数> <样本数> <种子>\n");
         return 2;
     }
     double exponent = 0.0;
@@ -170,7 +199,7 @@ int run_zipf(int argc, char** argv) {
     if (!parse_double(argv[2], exponent) || exponent < 0.0 || !parse_u64(argv[3], ranks) ||
         ranks == 0 || ranks > 10000 || !parse_u64(argv[4], samples) || samples == 0 ||
         !parse_u64(argv[5], seed)) {
-        std::cerr << "error: invalid zipf arguments\n";
+        std::cerr << tr("error: invalid zipf arguments\n", "错误：zipf 参数无效\n");
         return 2;
     }
 
@@ -201,9 +230,10 @@ int run_zipf(int argc, char** argv) {
     }
 
     std::cout << std::fixed << std::setprecision(4);
-    std::cout << "Zipf destinations: exponent=" << exponent << ", ranks=" << ranks
-              << ", samples=" << samples << ", seed=" << seed << "\n";
-    std::cout << "rank  theoretical  empirical  count\n";
+    std::cout << tr("Zipf destinations: exponent=", "Zipf 目的分布：指数=") << exponent
+              << tr(", ranks=", "，排名数=") << ranks << tr(", samples=", "，样本数=") << samples
+              << tr(", seed=", "，种子=") << seed << "\n";
+    std::cout << tr("rank  theoretical  empirical  count\n", "排名   理论概率    经验频率     次数\n");
     for (std::uint64_t rank = 0; rank < ranks; ++rank) {
         const double theoretical =
             (1.0 / std::pow(static_cast<double>(rank + 1), exponent)) / weight_sum;
@@ -232,18 +262,18 @@ int run_dns() {
         "unknown.org",           "example.com",            "example.net",
     };
 
-    std::cout << "DNS domain tree demo (" << tree.size() << " records)\n";
+    std::cout << tr("DNS domain tree demo (", "DNS 域名树演示（") << tree.size() << tr(" records)\n", " 条记录）\n");
     for (const char* query : queries) {
         const std::optional<std::string> exact = tree.exact_lookup(query);
         if (exact.has_value()) {
-            std::cout << std::left << std::setw(26) << query << " exact    -> " << *exact << "\n";
+            std::cout << std::left << std::setw(26) << query << tr(" exact    -> ", " 精确匹配 -> ") << *exact << "\n";
             continue;
         }
         const std::optional<std::string> resolved = tree.resolve(query);
         if (resolved.has_value()) {
-            std::cout << std::left << std::setw(26) << query << " wildcard -> " << *resolved << "\n";
+            std::cout << std::left << std::setw(26) << query << tr(" wildcard -> ", " 通配符   -> ") << *resolved << "\n";
         } else {
-            std::cout << std::left << std::setw(26) << query << " NXDOMAIN\n";
+            std::cout << std::left << std::setw(26) << query << tr(" NXDOMAIN\n", " 不存在（NXDOMAIN）\n");
         }
     }
     return 0;
@@ -251,7 +281,8 @@ int run_dns() {
 
 int run_cdn(int argc, char** argv) {
     if (argc != 7) {
-        std::cerr << "error: usage: cdn <capacity> <objects> <requests> <zipf_exponent> <seed>\n";
+        std::cerr << tr("error: usage: cdn <capacity> <objects> <requests> <zipf_exponent> <seed>\n",
+                        "错误：用法：cdn <缓存容量> <对象数> <请求数> <Zipf指数> <种子>\n");
         return 2;
     }
     std::uint64_t capacity = 0;
@@ -262,7 +293,7 @@ int run_cdn(int argc, char** argv) {
     if (!parse_u64(argv[2], capacity) || !parse_u64(argv[3], objects) || objects == 0 ||
         objects > 1000000 || !parse_u64(argv[4], requests) || requests == 0 ||
         !parse_double(argv[5], exponent) || exponent < 0.0 || !parse_u64(argv[6], seed)) {
-        std::cerr << "error: invalid cdn arguments\n";
+        std::cerr << tr("error: invalid cdn arguments\n", "错误：cdn 参数无效\n");
         return 2;
     }
 
@@ -293,16 +324,17 @@ int run_cdn(int argc, char** argv) {
     const double oracle_hit_rate = oracle_weight / weight_sum * 100.0;
 
     std::cout << std::fixed;
-    std::cout << "CDN cache simulation (LRU, hash map + doubly linked list)\n";
-    std::cout << "objects=" << objects << ", requests=" << requests
-              << ", zipf_exponent=" << std::setprecision(2) << exponent
-              << ", capacity=" << capacity << ", seed=" << seed << "\n";
+    std::cout << tr("CDN cache simulation (LRU, hash map + doubly linked list)\n",
+                    "CDN 缓存模拟（LRU：哈希表 + 双向链表）\n");
+    std::cout << tr("objects=", "对象数=") << objects << tr(", requests=", "，请求数=") << requests
+              << tr(", zipf_exponent=", "，Zipf指数=") << std::setprecision(2) << exponent
+              << tr(", capacity=", "，缓存容量=") << capacity << tr(", seed=", "，种子=") << seed << "\n";
     std::cout << std::setprecision(2);
-    std::cout << "LRU hits=" << cache.hits() << ", misses=" << cache.misses()
-              << ", evictions=" << cache.evictions() << "\n";
-    std::cout << "LRU hit rate                 : " << (cache.hit_rate() * 100.0) << "%\n";
-    std::cout << "top-capacity static oracle   : " << oracle_hit_rate << "%\n";
-    std::cout << "no-cache baseline            : 0.00%\n";
+    std::cout << tr("LRU hits=", "LRU 命中=") << cache.hits() << tr(", misses=", "，未命中=") << cache.misses()
+              << tr(", evictions=", "，淘汰=") << cache.evictions() << "\n";
+    std::cout << tr("LRU hit rate                 : ", "LRU 命中率                   : ") << (cache.hit_rate() * 100.0) << "%\n";
+    std::cout << tr("top-capacity static oracle   : ", "静态最优（缓存最热 capacity 个）: ") << oracle_hit_rate << "%\n";
+    std::cout << tr("no-cache baseline            : 0.00%\n", "无缓存基线                   : 0.00%\n");
     return 0;
 }
 
@@ -327,16 +359,16 @@ int run_ipv6() {
         "2001:db9::1",
         "fe80::1",
     };
-    std::cout << "IPv6 prefix trie demo (" << trie.size() << " prefixes)\n";
+    std::cout << tr("IPv6 prefix trie demo (", "IPv6 前缀树演示（") << trie.size() << tr(" prefixes)\n", " 条前缀）\n");
     for (const char* address : addresses) {
         const std::optional<prefix::Ipv6> parsed = prefix::parse_ipv6(address);
         if (!parsed.has_value()) {
-            std::cout << address << " : INVALID\n";
+            std::cout << address << tr(" : INVALID\n", " : 地址非法\n");
             continue;
         }
         const std::optional<std::string> match = trie.longest_match(*parsed);
         std::cout << std::left << std::setw(42) << prefix::format_ipv6(*parsed) << " -> "
-                  << (match.has_value() ? *match : "<no match>") << "\n";
+                  << (match.has_value() ? *match : tr("<no match>", "<无匹配>")) << "\n";
     }
     return 0;
 }
@@ -353,18 +385,19 @@ int run_stp() {
     };
     const prefix::StpResult stp = prefix::compute_spanning_tree(links, 4);
 
-    std::cout << std::fixed << "STP demo (Kruskal spanning tree + union-find)\n";
+    std::cout << std::fixed << tr("STP demo (Kruskal spanning tree + union-find)\n",
+                                  "STP 演示（Kruskal 生成树 + 并查集）\n");
     for (std::size_t i = 0; i < links.size(); ++i) {
         const prefix::SwitchLink& link = links[i];
         const bool forwarding =
             std::find(stp.forwarding.begin(), stp.forwarding.end(), static_cast<int>(i)) != stp.forwarding.end();
         std::cout << names[link.a] << " -- " << names[link.b] << "  " << std::setw(6)
-                  << std::setprecision(0) << link.bandwidth_mbps << " Mbps  cost="
+                  << std::setprecision(0) << link.bandwidth_mbps << " Mbps  " << tr("cost=", "代价=")
                   << prefix::effective_link_cost(link) << "  "
-                  << (link.vlan == 0 ? std::string("trunk") : ("vlan " + std::to_string(link.vlan)))
-                  << "  " << (forwarding ? "FORWARDING" : "BLOCKED") << "\n";
+                  << (link.vlan == 0 ? tr("trunk", "干道 trunk") : ("VLAN " + std::to_string(link.vlan)))
+                  << "  " << (forwarding ? tr("FORWARDING", "转发") : tr("BLOCKED", "阻断")) << "\n";
     }
-    std::cout << "total forwarding cost = " << stp.total_cost << "\n";
+    std::cout << tr("total forwarding cost = ", "转发链路总代价 = ") << stp.total_cost << "\n";
     std::cout << std::setprecision(2) << std::boolalpha;
     std::cout << "VLAN 10: A<->C = " << prefix::vlan_connected(4, links, stp, 10, 0, 2)
               << ", A<->D = " << prefix::vlan_connected(4, links, stp, 10, 0, 3) << "\n";
@@ -375,7 +408,8 @@ int run_stp() {
 
 int run_users(int argc, char** argv) {
     if (argc < 4) {
-        std::cerr << "error: usage: users add <file> <name> <password> [iterations] | users list <file>\n";
+        std::cerr << tr("error: usage: users add <file> <name> <password> [iterations] | users list <file>\n",
+                        "错误：用法：users add <文件> <用户名> <密码> [迭代次数] | users list <文件>\n");
         return 2;
     }
     const std::string action = argv[2];
@@ -386,77 +420,95 @@ int run_users(int argc, char** argv) {
     const bool exists = probe.good();
     probe.close();
     if (exists && !prefix::load_users_file(path, users, &error)) {
-        std::cerr << "error: " << error << "\n";
+        std::cerr << tr("error: ", "错误：") << error << "\n";
         return 1;
     }
     if (action == "list") {
         if (argc != 4) {
-            std::cerr << "error: usage: users list <file>\n";
+            std::cerr << tr("error: usage: users list <file>\n", "错误：用法：users list <文件>\n");
             return 2;
         }
-        std::cout << "users in " << path << ": " << users.size() << "\n";
+        std::cout << tr("users in ", "用户文件 ") << path << tr(": ", "：共 ") << users.size() << tr(" user(s)\n", " 个用户\n");
         for (const auto& entry : users) {
-            std::cout << "  " << entry.first << " (iterations=" << entry.second.iterations << ")\n";
+            std::cout << "  " << entry.first << tr(" (iterations=", "（迭代次数=") << entry.second.iterations << "）\n";
         }
         return 0;
     }
     if (action == "add") {
         if (argc != 6 && argc != 7) {
-            std::cerr << "error: usage: users add <file> <name> <password> [iterations]\n";
+            std::cerr << tr("error: usage: users add <file> <name> <password> [iterations]\n",
+                            "错误：用法：users add <文件> <用户名> <密码> [迭代次数]\n");
             return 2;
         }
         std::uint32_t iterations = 10000;
         if (argc == 7) {
             std::uint64_t parsed = 0;
             if (!parse_u64(argv[6], parsed) || parsed == 0 || parsed > 10000000ULL) {
-                std::cerr << "error: iterations must be an integer in [1, 10000000]\n";
+                std::cerr << tr("error: iterations must be an integer in [1, 10000000]\n",
+                                "错误：迭代次数必须是 1 到 10000000 的整数\n");
                 return 2;
             }
             iterations = static_cast<std::uint32_t>(parsed);
         }
         if (!prefix::add_user(users, argv[4], argv[5], iterations, &error)) {
-            std::cerr << "error: " << error << "\n";
+            std::cerr << tr("error: ", "错误：") << error << "\n";
             return 1;
         }
         if (!prefix::save_users_file(path, users, &error)) {
-            std::cerr << "error: " << error << "\n";
+            std::cerr << tr("error: ", "错误：") << error << "\n";
             return 1;
         }
-        std::cout << "added user '" << argv[4] << "' to " << path << " (PBKDF2-HMAC-SHA256, "
-                  << iterations << " iterations)\n";
+        std::cout << tr("added user '", "已添加用户 '") << argv[4] << tr("' to ", "' 到 ") << path
+                  << " (PBKDF2-HMAC-SHA256, " << iterations << tr(" iterations)\n", " 次迭代)\n");
         return 0;
     }
-    std::cerr << "error: unknown users action: " << action << "\n";
+    std::cerr << tr("error: unknown users action: ", "错误：未知的 users 操作：") << action << "\n";
     return 2;
 }
 
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc < 2) {
-        print_usage(argv[0]);
+    std::vector<std::string> filtered;
+    try {
+        filtered = prefix::initialize_language(argc, argv);
+    } catch (const std::exception& e) {
+        std::cerr << "error: " << e.what() << "\n";
+        return 2;
+    }
+    prefix::setup_console_utf8();
+    std::vector<char*> argv_storage;
+    argv_storage.push_back(argv[0]);
+    for (std::string& value : filtered) {
+        argv_storage.push_back(value.data());
+    }
+    const int new_argc = static_cast<int>(argv_storage.size());
+    char** new_argv = argv_storage.data();
+
+    if (new_argc < 2) {
+        print_usage(new_argv[0]);
         return 1;
     }
-    const std::string command = argv[1];
+    const std::string command = new_argv[1];
     if (command == "help" || command == "--help" || command == "-h") {
-        print_usage(argv[0]);
+        print_usage(new_argv[0]);
         return 0;
     }
     try {
         if (command == "mmpp") {
-            return run_mmpp(argc, argv);
+            return run_mmpp(new_argc, new_argv);
         }
         if (command == "chi-square") {
-            return run_chi_square(argc, argv);
+            return run_chi_square(new_argc, new_argv);
         }
         if (command == "zipf") {
-            return run_zipf(argc, argv);
+            return run_zipf(new_argc, new_argv);
         }
         if (command == "dns") {
             return run_dns();
         }
         if (command == "cdn") {
-            return run_cdn(argc, argv);
+            return run_cdn(new_argc, new_argv);
         }
         if (command == "ipv6") {
             return run_ipv6();
@@ -465,13 +517,13 @@ int main(int argc, char** argv) {
             return run_stp();
         }
         if (command == "users") {
-            return run_users(argc, argv);
+            return run_users(new_argc, new_argv);
         }
     } catch (const std::exception& e) {
-        std::cerr << "error: " << e.what() << "\n";
+        std::cerr << tr("error: ", "错误：") << e.what() << "\n";
         return 1;
     }
-    std::cerr << "error: unknown command " << command << "\n";
-    print_usage(argv[0]);
+    std::cerr << tr("error: unknown command ", "错误：未知子命令 ") << command << "\n";
+    print_usage(new_argv[0]);
     return 2;
 }

@@ -1,5 +1,7 @@
 #include "prefix/stats.hpp"
 
+#include "prefix/i18n.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
@@ -112,32 +114,32 @@ std::string format_stats(const Stats& stats) {
     std::ostringstream out;
     out << std::fixed;
     out << std::setprecision(2);
-    out << "Delivered  : " << stats.delivered << " / " << stats.sent
-        << " (" << (stats.delivery_rate() * 100.0) << "%)\n";
-    out << "Dropped    : " << stats.dropped()
-        << " (no_route=" << stats.dropped_no_route
-        << ", ttl_expired=" << stats.dropped_ttl
-        << ", queue_full=" << stats.dropped_queue_full
-        << ", no_link=" << stats.dropped_no_link
-        << ", acl_denied=" << stats.dropped_acl << ")\n";
+    out << tr("Delivered  : ", "已送达     : ") << stats.delivered << " / " << stats.sent
+        << tr(" (", "（") << (stats.delivery_rate() * 100.0) << tr("%)\n", "%）\n");
+    out << tr("Dropped    : ", "已丢弃     : ") << stats.dropped()
+        << tr(" (no_route=", "（无路由=") << stats.dropped_no_route
+        << tr(", ttl_expired=", "，TTL过期=") << stats.dropped_ttl
+        << tr(", queue_full=", "，队列满=") << stats.dropped_queue_full
+        << tr(", no_link=", "，无链路=") << stats.dropped_no_link
+        << tr(", acl_denied=", "，ACL拒绝=") << stats.dropped_acl << tr(")\n", "）\n");
     out << std::setprecision(3);
-    out << "Latency ms : min=" << stats.min_latency_ms()
-        << " avg=" << stats.avg_latency_ms()
-        << " stddev=" << stats.stddev_latency_ms()
+    out << tr("Latency ms : ", "时延(ms)   : ") << tr("min=", "最小=") << stats.min_latency_ms()
+        << tr(" avg=", " 平均=") << stats.avg_latency_ms()
+        << tr(" stddev=", " 标准差=") << stats.stddev_latency_ms()
         << " p50=" << stats.percentile_latency_ms(50.0)
         << " p95=" << stats.percentile_latency_ms(95.0)
         << " p99=" << stats.percentile_latency_ms(99.0)
-        << " max=" << stats.max_latency_ms() << "\n";
-    out << "Hops       : avg=" << stats.avg_hops() << "\n";
-    out << "NAT        : translations=" << stats.nat_translations << "\n";
+        << tr(" max=", " 最大=") << stats.max_latency_ms() << "\n";
+    out << tr("Hops       : avg=", "平均跳数   : ") << stats.avg_hops() << "\n";
+    out << tr("NAT        : translations=", "NAT 转换   : 翻译次数=") << stats.nat_translations << "\n";
 
     const ConfidenceInterval latency_ci = mean_confidence_interval(stats.latencies_ms, 0.95);
     const ProportionInterval delivery_ci = wilson_interval(
         static_cast<std::size_t>(stats.delivered), static_cast<std::size_t>(stats.sent), 0.95);
-    out << "Latency CI : 95% CI for mean = [" << latency_ci.low << ", " << latency_ci.high
-        << "] ms (n=" << latency_ci.n << ")\n";
-    out << "Delivery CI: 95% Wilson CI = [" << (delivery_ci.low * 100.0) << "%, "
-        << (delivery_ci.high * 100.0) << "%]\n";
+    out << tr("Latency CI : 95% CI for mean = [", "时延置信区间: 均值 95% 置信区间 = [")
+        << latency_ci.low << ", " << latency_ci.high << "] ms (n=" << latency_ci.n << ")\n";
+    out << tr("Delivery CI: 95% Wilson CI = [", "送达率置信区间: 95% Wilson 区间 = [")
+        << (delivery_ci.low * 100.0) << "%, " << (delivery_ci.high * 100.0) << "%]\n";
     return out.str();
 }
 

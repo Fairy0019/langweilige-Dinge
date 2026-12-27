@@ -29,6 +29,7 @@ add_library(prefix_core STATIC
     src/tls_socket.cpp
     src/crypto.cpp
     src/auth.cpp
+    src/i18n.cpp
     src/arena_server.cpp
 )
 
@@ -42,7 +43,7 @@ endif()
 
 function(prefix_set_warnings target)
     if(MSVC)
-        target_compile_options(${target} PRIVATE /W4 /permissive-)
+        target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8)
     else()
         target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
     endif()
@@ -93,6 +94,7 @@ add_executable(prefix_tests
     tests/test_tls.cpp
     tests/test_crypto_auth.cpp
     tests/test_arena_polish.cpp
+    tests/test_i18n.cpp
 )
 target_link_libraries(prefix_tests PRIVATE prefix_core)
 target_include_directories(prefix_tests PRIVATE tests)

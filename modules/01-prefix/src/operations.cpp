@@ -1,5 +1,7 @@
 #include "prefix/operations.hpp"
 
+#include "prefix/i18n.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -52,11 +54,11 @@ const Allocation* find_allocation(const std::vector<Allocation>& allocations, co
 
 Scenario build_operations_scenario(const Level& level, const std::vector<Allocation>& allocations) {
     if (!level.operations.enabled) {
-        throw OperationsError("level has no operations config");
+        throw OperationsError(tr("level has no operations config", "关卡没有运营配置"));
     }
     const PlanValidation validation = validate_plan(level, allocations);
     if (!validation.valid) {
-        std::string message = "plan is not valid:";
+        std::string message = tr("plan is not valid:", "规划无效：");
         for (const std::string& error : validation.errors) {
             message += "\n  - " + error;
         }
@@ -189,7 +191,7 @@ OperationsReport evaluate_operations(const Level& level, const std::vector<Alloc
         return report;
     }
     if (!level.operations.enabled) {
-        report.errors.push_back("level has no operations config");
+        report.errors.push_back(tr("level has no operations config", "关卡没有运营配置"));
         return report;
     }
 
@@ -251,33 +253,35 @@ std::string format_operations_report(const OperationsReport& report) {
     std::ostringstream out;
     out << std::fixed << std::setprecision(1);
     if (!report.valid_plan) {
-        out << "Operations : not available\n";
+        out << tr("Operations : not available\n", "运营模拟   : 不可用\n");
         for (const std::string& error : report.errors) {
             out << "  - " << error << "\n";
         }
         return out.str();
     }
-    out << "== Operations ==\n";
-    out << "Network    : " << report.router_count << " routers, " << report.host_count << " hosts, "
-        << report.route_count << " routes, routing=" << routing_protocol_name(report.routing_protocol)
+    out << tr("== Operations ==\n", "== 运营模拟 ==\n");
+    out << tr("Network    : ", "网络       : ") << report.router_count << tr(" routers, ", " 台路由器，")
+        << report.host_count << tr(" hosts, ", " 台主机，") << report.route_count
+        << tr(" routes, routing=", " 条路由，routing=") << routing_protocol_name(report.routing_protocol)
         << "\n";
-    out << "Packets    : " << report.packets << " (seed=" << report.seed;
+    out << tr("Packets    : ", "数据包     : ") << report.packets << tr(" (seed=", "（种子=") << report.seed;
     if (report.arrival_model == ArrivalModel::Poisson) {
-        out << ", rate=" << report.rate_pps << " pps";
+        out << tr(", rate=", "，速率=") << report.rate_pps << " pps";
     } else {
         out << ", arrivals=mmpp(" << report.mmpp.low_rate_pps << ".." << report.mmpp.high_rate_pps << " pps)";
     }
-    out << ")\n";
+    out << tr(")\n", "）\n");
     out << format_stats(report.simulation.stats);
-    out << "Target p95 : " << report.target_p95_ms << " ms\n";
-    out << "Ops score  : " << report.operations_score << "/100 (delivery rate * latency factor)\n";
-    out << "Plan score : " << report.plan_score.score << "/100 (" << report.plan_score.stars
-        << "/3 planning stars)\n";
-    out << "Total      : " << report.total_score << "/100  ";
+    out << tr("Target p95 : ", "目标 p95   : ") << report.target_p95_ms << " ms\n";
+    out << tr("Ops score  : ", "运营得分   : ") << report.operations_score
+        << tr("/100 (delivery rate * latency factor)\n", "/100（送达率 × 时延系数）\n");
+    out << tr("Plan score : ", "规划得分   : ") << report.plan_score.score << "/100"
+        << tr(" (", "（") << report.plan_score.stars << tr("/3 planning stars)\n", "/3 规划星）\n");
+    out << tr("Total      : ", "总分       : ") << report.total_score << "/100  ";
     for (int i = 0; i < 3; ++i) {
         out << (i < report.stars ? "*" : "-");
     }
-    out << " (" << report.stars << "/3 stars)\n";
+    out << " (" << report.stars << tr("/3 stars)\n", "/3 星）\n");
     return out.str();
 }
 

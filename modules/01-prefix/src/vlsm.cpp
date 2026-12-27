@@ -1,5 +1,7 @@
 #include "prefix/vlsm.hpp"
 
+#include "prefix/i18n.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -86,7 +88,7 @@ std::size_t count_aggregated_routes(std::vector<IpPrefix> prefixes) {
 VlsmSolution solve_vlsm(const Level& level) {
     VlsmSolution solution;
     if (level.requests.empty()) {
-        solution.error = "level has no subnet requests";
+        solution.error = tr("level has no subnet requests", "关卡没有子网需求");
         return solution;
     }
 
@@ -102,11 +104,13 @@ VlsmSolution solve_vlsm(const Level& level) {
         const SubnetRequest& request = level.requests[i];
         const std::optional<std::uint8_t> length = required_prefix_length(request.required_hosts);
         if (!length.has_value()) {
-            solution.error = "subnet " + request.name + " cannot fit in IPv4";
+            solution.error = std::string(tr("subnet ", "子网 ")) + request.name +
+                             tr(" cannot fit in IPv4", " 无法在 IPv4 中装下");
             return solution;
         }
         if (*length < level.base_block.length) {
-            solution.error = "subnet " + request.name + " needs a larger block than the base block " +
+            solution.error = std::string(tr("subnet ", "子网 ")) + request.name +
+                             tr(" needs a larger block than the base block ", " 需要的地址块比基地址块更大：") +
                              format_prefix(level.base_block);
             return solution;
         }
@@ -133,7 +137,8 @@ VlsmSolution solve_vlsm(const Level& level) {
         if (aligned + size > base_end) {
             solution.allocations.clear();
             solution.allocated_addresses = 0;
-            solution.error = "not enough address space in base block " + format_prefix(level.base_block);
+            solution.error = std::string(tr("not enough address space in base block ", "基地址块地址空间不足：")) +
+                             format_prefix(level.base_block);
             return solution;
         }
         cursor = aligned + size;
@@ -178,12 +183,13 @@ PlanValidation validate_plan(const Level& level, const std::vector<Allocation>& 
     for (const Allocation& allocation : allocations) {
         const int index = find_request(allocation.subnet);
         if (index < 0) {
-            result.errors.push_back("unknown subnet: " + allocation.subnet);
+            result.errors.push_back(std::string(tr("unknown subnet: ", "未知子网：")) + allocation.subnet);
             continue;
         }
         const auto slot = static_cast<std::size_t>(index);
         if (seen[slot] > 0) {
-            result.errors.push_back("duplicate allocation for subnet: " + allocation.subnet);
+            result.errors.push_back(std::string(tr("duplicate allocation for subnet: ", "子网重复分配：")) +
+                                    allocation.subnet);
             continue;
         }
         seen[slot] = 1;
@@ -194,7 +200,7 @@ PlanValidation validate_plan(const Level& level, const std::vector<Allocation>& 
     for (std::size_t i = 0; i < level.requests.size(); ++i) {
         if (seen[i] == 0) {
             result.complete = false;
-            result.errors.push_back("missing subnet: " + level.requests[i].name);
+            result.errors.push_back(std::string(tr("missing subnet: ", "缺少子网：")) + level.requests[i].name);
         }
     }
 
@@ -207,7 +213,8 @@ PlanValidation validate_plan(const Level& level, const std::vector<Allocation>& 
         info.required_hosts = request.required_hosts;
 
         if (allocation.prefix.length > 32) {
-            result.errors.push_back("invalid prefix length for subnet: " + allocation.subnet);
+            result.errors.push_back(std::string(tr("invalid prefix length for subnet: ", "前缀长度非法：")) +
+                                    allocation.subnet);
             result.allocations.push_back(info);
             continue;
         }
@@ -219,14 +226,16 @@ PlanValidation validate_plan(const Level& level, const std::vector<Allocation>& 
                                     : 0;
 
         if (!prefix_contains(level.base_block, allocation.prefix)) {
-            result.errors.push_back("subnet " + allocation.subnet + " prefix " +
-                                    format_prefix(allocation.prefix) + " is outside base block " +
+            result.errors.push_back(std::string(tr("subnet ", "子网 ")) + allocation.subnet +
+                                    tr(" prefix ", " 的前缀 ") + format_prefix(allocation.prefix) +
+                                    tr(" is outside base block ", " 不在基地址块内：") +
                                     format_prefix(level.base_block));
         }
         if (info.usable < request.required_hosts) {
-            result.errors.push_back("subnet " + allocation.subnet + " needs " +
-                                    std::to_string(request.required_hosts) + " usable hosts but " +
-                                    format_prefix(allocation.prefix) + " only has " +
+            result.errors.push_back(std::string(tr("subnet ", "子网 ")) + allocation.subnet +
+                                    tr(" needs ", " 需要 ") + std::to_string(request.required_hosts) +
+                                    tr(" usable hosts but ", " 个可用主机，但 ") +
+                                    format_prefix(allocation.prefix) + tr(" only has ", " 只有 ") +
                                     std::to_string(info.usable));
         }
         result.allocations.push_back(info);
@@ -240,8 +249,9 @@ PlanValidation validate_plan(const Level& level, const std::vector<Allocation>& 
                 continue;
             }
             if (prefix_contains(a, b) || prefix_contains(b, a)) {
-                result.errors.push_back("overlap: " + present[i].subnet + " " + format_prefix(a) +
-                                        " overlaps " + present[j].subnet + " " + format_prefix(b));
+                result.errors.push_back(std::string(tr("overlap: ", "重叠：")) + present[i].subnet + " " +
+                                        format_prefix(a) + tr(" overlaps ", " 与 ") + present[j].subnet +
+                                        " " + format_prefix(b) + tr("", " 重叠"));
             }
         }
     }
@@ -266,7 +276,8 @@ PlanScore score_plan(const Level& level, const std::vector<Allocation>& allocati
     const VlsmSolution optimal = solve_vlsm(level);
     if (!optimal.feasible) {
         score.valid = false;
-        score.errors.push_back("level has no feasible optimal solution: " + optimal.error);
+        score.errors.push_back(std::string(tr("level has no feasible optimal solution: ", "关卡没有可行最优解：")) +
+                               optimal.error);
         return score;
     }
 
@@ -312,25 +323,25 @@ std::string format_score(const PlanScore& score) {
     std::ostringstream out;
     out << std::fixed << std::setprecision(1);
     if (!score.valid) {
-        out << "Valid      : no\n";
+        out << tr("Valid      : no\n", "有效       : 否\n");
         for (const std::string& error : score.errors) {
             out << "  - " << error << "\n";
         }
         return out.str();
     }
-    out << "Valid      : yes\n";
-    out << "Required   : " << score.required_total << " hosts\n";
-    out << "Allocated  : " << score.allocated_total << " addresses (optimal "
-        << score.optimal_allocated << ")\n";
-    out << "Extra waste: " << score.extra_waste << " addresses; total waste rate "
+    out << tr("Valid      : yes\n", "有效       : 是\n");
+    out << tr("Required   : ", "需求主机   : ") << score.required_total << tr(" hosts\n", " 台\n");
+    out << tr("Allocated  : ", "已分配     : ") << score.allocated_total << tr(" addresses (optimal ", " 个地址（最优 ")
+        << score.optimal_allocated << tr(")\n", " 个）\n");
+    out << tr("Extra waste: ", "额外浪费   : ") << score.extra_waste << tr(" addresses; total waste rate ", " 个地址；总浪费率 ")
         << (score.waste_rate * 100.0) << "%\n";
-    out << "Routes     : " << score.aggregated_routes << " after aggregation (optimal "
-        << score.optimal_routes << ")\n";
-    out << "Score      : " << score.score << "/100  ";
+    out << tr("Routes     : ", "聚合路由   : ") << score.aggregated_routes << tr(" after aggregation (optimal ", " 条（最优 ")
+        << score.optimal_routes << tr(")\n", " 条）\n");
+    out << tr("Score      : ", "得分       : ") << score.score << "/100  ";
     for (int i = 0; i < 3; ++i) {
         out << (i < score.stars ? "*" : "-");
     }
-    out << " (" << score.stars << "/3 stars)\n";
+    out << tr(" (", "（") << score.stars << tr("/3 stars)\n", "/3 星）\n");
     return out.str();
 }
 
@@ -403,7 +414,7 @@ std::string format_plan_tree(const Level& level, const std::vector<Allocation>& 
     if (nodes[0].alloc >= 0) {
         out << "  " << entries[static_cast<std::size_t>(nodes[0].alloc)].subnet;
     } else if (covered[0]) {
-        out << "  [aggregated route]";
+        out << "  " << tr("[aggregated route]", "[聚合路由]");
     }
     out << "\n";
 
@@ -420,7 +431,7 @@ std::string format_plan_tree(const Level& level, const std::vector<Allocation>& 
             if (nodes[static_cast<std::size_t>(node_index)].alloc >= 0) {
                 out << "  " << entries[static_cast<std::size_t>(nodes[static_cast<std::size_t>(node_index)].alloc)].subnet;
             } else if (!parent_covered && covered[static_cast<std::size_t>(node_index)]) {
-                out << "  [aggregated route]";
+                out << "  " << tr("[aggregated route]", "[聚合路由]");
             }
             out << "\n";
 
@@ -448,7 +459,7 @@ std::string format_plan_tree(const Level& level, const std::vector<Allocation>& 
         }
     }
     if (root_bits.empty()) {
-        out << "  (no allocations yet)\n";
+        out << tr("  (no allocations yet)\n", "  （尚未分配）\n");
     } else {
         for (std::size_t i = 0; i < root_bits.size(); ++i) {
             const int bit = root_bits[i];
