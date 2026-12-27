@@ -21,7 +21,8 @@ powershell -ExecutionPolicy Bypass -File modules\01-prefix\build.ps1
 所有任务 01 的程序（`prefix_plan`、`prefix_sim`、`prefix_lab`、`prefix_server`、`prefix_client`）都支持：
 
 - **默认跟随系统界面语言**：中文 Windows 自动显示中文，其他系统自动英文；
-- **命令行切换**：加 `--lang zh` 或 `--lang en`（可以放在任意位置）；
+- **交互中直接切换**：在 `prefix>` 或 `arena>` 提示符下输入 `language` 回车，立即在中英文之间互换；输入 `language en` 或 `language zh` 直接指定语言（不用重启程序）；
+- **命令行切换**：启动时加 `--lang zh` 或 `--lang en`（可以放在任意位置）；
 - **环境变量**：`$env:PREFIX_LANG = "zh"` 或 `"en"`（优先级低于 `--lang`）。
 
 ```powershell
@@ -130,6 +131,7 @@ total_score      = 0.4 * 规划分 + 0.6 * 运营分
 | 命令 | 作用 |
 |---|---|
 | `guide` | 5 步交互导览（第一次玩就敲它） |
+| `language` | 中英文互换；`language en` / `language zh` 直接指定 |
 | `list` / `show` | 显示关卡表和当前分配 |
 | `alloc <子网> <cidr>` | 分配/覆盖一个前缀，例如 `alloc hq 192.168.0.0/24` |
 | `unalloc <子网>` | 删除某个子网的分配 |
@@ -385,6 +387,7 @@ Connected to 127.0.0.1:5555 as alice (TLS)
 | `replay` | 查看服务端重放记录 |
 | `heartbeat` | 发一次心跳并等 `HEARTBEAT_ACK` |
 | `guide` | 再打印一次快速指南 |
+| `language` | 中英文互换；`language en` / `language zh` 直接指定 |
 | `help` | 命令列表 |
 | `quit` | 断开并退出（会话令牌仍可重连） |
 

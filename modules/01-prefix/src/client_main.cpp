@@ -120,9 +120,28 @@ void print_client_guide(const ClientState& state) {
                   << tr("5) After [server] SCORED / [server] ROUND_END: 'replay' shows submissions, 'start' plays another round.\n",
                         "5) 看到 SCORED / ROUND_END 后：replay 看提交记录，start 再来一回合。\n");
     }
-    std::cout << tr("Commands: rooms | create <name> | join <id> | leave | start | auto | showlevel | submit | heartbeat | replay | help | quit\n",
-                    "命令：rooms 房间列表 | create 房间名 | join 房间号 | leave 离开 | start 开始 | auto 自动求解提交 | showlevel 看关卡 | submit 手动提交 | heartbeat 心跳 | replay 重放 | help 帮助 | quit 退出\n")
+    std::cout << tr("Commands: rooms | create <name> | join <id> | leave | start | auto | showlevel | submit | heartbeat | replay | language [en|zh] | help | quit\n",
+                    "命令：rooms 房间列表 | create 房间名 | join 房间号 | leave 离开 | start 开始 | auto 自动求解提交 | showlevel 看关卡 | submit 手动提交 | heartbeat 心跳 | replay 重放 | language [en|zh] 切换语言 | help 帮助 | quit 退出\n")
+              << tr("Type 'language' to toggle English/Chinese at any time.\n",
+                    "随时输入 language 可在中英文之间切换。\n")
               << "=============================================\n\n";
+}
+
+void switch_language_interactive(const std::string& value) {
+    if (value.empty()) {
+        prefix::set_language(prefix::language() == prefix::Language::Chinese ? prefix::Language::English
+                                                                               : prefix::Language::Chinese);
+    } else {
+        prefix::Language parsed = prefix::Language::English;
+        if (!prefix::parse_language(value, parsed)) {
+            std::cout << tr("usage: language [en|zh] (no argument toggles the language)\n",
+                            "用法：language [en|zh]（不带参数则在中英文之间切换）\n");
+            return;
+        }
+        prefix::set_language(parsed);
+    }
+    std::cout << tr("Language switched to English. Type 'guide' to see commands in English.\n",
+                    "语言已切换为中文。输入 guide 查看中文快速指南。\n");
 }
 
 void handle_server_message(ClientState& state, const prefix::net::Message& message) {
@@ -541,6 +560,10 @@ int main(int argc, char** argv) {
             }
         } else if (command == "guide" || command == "tutorial") {
             print_client_guide(state);
+        } else if (command == "language" || command == "lang") {
+            std::string language_value;
+            input >> language_value;
+            switch_language_interactive(language_value);
         } else if (command == "showlevel" || command == "level") {
             if (state.current_level_text.empty()) {
                 std::cout << tr("no round yet; type 'start' or 'auto' first\n",

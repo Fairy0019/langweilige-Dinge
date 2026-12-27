@@ -6,7 +6,7 @@
 >
 > **第一次启动、不知道敲什么？看 [`docs/TUTORIAL.md`](docs/TUTORIAL.md)**：从构建到单机 `guide` 导览、再到联机对战的逐步引导。`prefix_plan` 和 `prefix_client` 启动后也都会直接提示下一步该做什么。
 
-**语言 / Language**：所有程序默认跟随系统界面语言（中文系统自动中文，其他自动英文），也可以显式切换：`--lang zh` 或 `--lang en`，或者设置环境变量 `PREFIX_LANG=zh|en`（优先级：`--lang` > `PREFIX_LANG` > 系统语言）。下面的示例输出为英文模式（`--lang en`）。
+**语言 / Language**：所有程序默认跟随系统界面语言（中文系统自动中文，其他自动英文），也可以显式切换：启动参数 `--lang zh` / `--lang en`、环境变量 `PREFIX_LANG=zh|en`（优先级：`--lang` > `PREFIX_LANG` > 系统语言）。进入 `prefix_plan` 的 `prefix>` 或 `prefix_client` 的 `arena>` 交互提示符后，直接输入 `language` 回车即可随时在中英文间切换（`language en` / `language zh` 直接指定）。下面的示例输出为英文模式（`--lang en`）。
 
 **定位**：写一个网络管理员的小游戏/模拟器。
 

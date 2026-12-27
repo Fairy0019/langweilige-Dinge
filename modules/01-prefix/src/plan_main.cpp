@@ -63,8 +63,27 @@ void print_help() {
               << tr("  submit                validate, score and run operations if configured\n",
                     "  submit                校验并评分（运营关卡会接着跑流量模拟）\n")
               << tr("  reset                 clear all allocations\n", "  reset                 清空所有分配\n")
+              << tr("  language [en|zh]      switch UI language (no argument toggles)\n",
+                    "  language [en|zh]      切换界面语言（不带参数则中英文互换）\n")
               << tr("  help                  show this help\n", "  help                  显示本帮助\n")
               << tr("  quit                  exit\n", "  quit                  退出\n");
+}
+
+void switch_language_interactive(const std::string& value) {
+    if (value.empty()) {
+        prefix::set_language(prefix::language() == prefix::Language::Chinese ? prefix::Language::English
+                                                                               : prefix::Language::Chinese);
+    } else {
+        prefix::Language parsed = prefix::Language::English;
+        if (!prefix::parse_language(value, parsed)) {
+            std::cout << tr("usage: language [en|zh] (no argument toggles the language)\n",
+                            "用法：language [en|zh]（不带参数则在中英文之间切换）\n");
+            return;
+        }
+        prefix::set_language(parsed);
+    }
+    std::cout << tr("Language switched to English. Type 'help' for commands.\n",
+                    "语言已切换为中文。输入 help 查看中文命令，输入 guide 看中文导览。\n");
 }
 
 void print_operations_summary(const prefix::Level& level) {
@@ -216,8 +235,10 @@ void print_welcome_banner(const prefix::Level& level) {
     }
     std::cout << tr("New here? Type 'guide' for a step-by-step tour, or 'help' for all commands.\n",
                     "第一次玩？输入 guide 进入分步导览，输入 help 查看全部命令。\n")
-              << tr("Quick try: 'auto' fills an optimal plan, 'submit' scores it, 'reset' clears, 'quit' exits.\n\n",
-                    "快速尝试：auto 自动填最优方案，submit 评分，reset 清空重来，quit 退出。\n\n");
+              << tr("Quick try: 'auto' fills an optimal plan, 'submit' scores it, 'reset' clears, 'quit' exits.\n",
+                    "快速尝试：auto 自动填最优方案，submit 评分，reset 清空重来，quit 退出。\n")
+              << tr("Type 'language' at any time to toggle English/Chinese; 'language en' or 'language zh' sets it directly.\n\n",
+                    "随时输入 language 可切换中英文；输入 language en 或 language zh 可直接指定语言。\n\n");
 }
 
 bool wait_for_enter() {
@@ -464,6 +485,10 @@ int main(int argc, char** argv) {
 
         if (command == "guide" || command == "tutorial" || command == "tour") {
             guided_tour(state, operations_options);
+        } else if (command == "language" || command == "lang") {
+            std::string language_value;
+            input >> language_value;
+            switch_language_interactive(language_value);
         } else if (command == "help") {
             print_help();
         } else if (command == "list" || command == "show") {
