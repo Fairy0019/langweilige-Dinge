@@ -7,7 +7,7 @@
 | | 任务 01 《前缀 / Prefix》 | 任务 02 《数据包 Roguelike》 | 任务 03 《根 / Rooted》 |
 |---|---|---|---|
 | 目录 | `modules/01-prefix/` | `modules/02-packet-runner/` | `modules/03-rooted/` |
-| 状态 | **v4 已完成（含 TLS/认证/房间/计时器）** | 规划中 | 规划中 |
+| 状态 | **v4 已完成（含 TLS/认证/房间/计时器）** | **v0 终端原型已完成，可玩** | 规划中 |
 | 类型 | 网络规划解谜 + 流量模拟（单机） | 单人 Roguelike 冒险 | 双人地址树博弈（先单机原型，后联机） |
 | 视角 | 网络管理员 | 一个数据包 | 自治系统运营者 |
 | 核心循环 | 看子网需求 → 分配 CIDR → 路由聚合 → 评分迭代 | 选下一跳 → 处理随机事件 → 到达/丢包 → 局外解锁 | 分裂前缀 → 占地址块 → 承接随机流量 → 对抗得分 |
@@ -15,8 +15,8 @@
 | 概率论怎么用 | 泊松/MMPP 到达、Zipf 目的分布、置信区间、Wilson 区间、卡方检验 | 事件概率、随机地图/掉落、重传与到达模型 | 随机流量需求、匹配与胜率统计 |
 | 网络重点 | IPv4/CIDR/VLSM、IPv6、LPM、路由聚合、ACL、NAT、RIP/OSPF、DNS 域名树、VLAN/STP、CDN LRU、TCP 长度前缀帧/权威服务端/心跳重连/重放 | TTL、ICMP、TCP/UDP 行为、DNS、NAT 等协议的游戏化 | 前缀分配、路由聚合、路由泄漏；后续 TCP 联机同步 |
 | 是否联机 | 已支持局域网权威房间/排行榜联机（v4：`prefix_server` + `prefix_client`，可选 SChannel TLS、PBKDF2 认证、多房间、回合计时器） | 单机为主 | 联机是核心目标之一（回合制同步） |
-| 入口 | `prefix_plan.exe`、`prefix_sim.exe`、`prefix_lab.exe`、`prefix_server.exe`、`prefix_client.exe` | 待定（先终端版本） | 待定（先纸面/终端原型） |
-| 独立构建 | `modules/01-prefix/build.ps1` 或 `cmake -S modules/01-prefix -B build` | 占位 CMakeLists，暂无可执行目标 | 占位 CMakeLists，暂无可执行目标 |
+| 入口 | `prefix_plan.exe`、`prefix_sim.exe`、`prefix_lab.exe`、`prefix_server.exe`、`prefix_client.exe` | `packet_runner.exe`（终端原型，含 `--simulate`） | 待定（先纸面/终端原型） |
+| 独立构建 | `modules/01-prefix/build.ps1` 或 `cmake -S modules/01-prefix -B build` | `modules/02-packet-runner/build.ps1` 或 `cmake -S modules/02-packet-runner -B build` | 占位 CMakeLists，暂无可执行目标 |
 | 详细说明 | [`modules/01-prefix/README.md`](modules/01-prefix/README.md) | [`modules/02-packet-runner/README.md`](modules/02-packet-runner/README.md) | [`modules/03-rooted/README.md`](modules/03-rooted/README.md) |
 
 ## 边界：每个任务不做什么
@@ -36,6 +36,6 @@
 
 ## 建议推进顺序
 
-1. 任务 01：v0–v4 已全部完成（v3 协议机制 + v4 局域网权威服务端联机）；后续可打磨体验或启动任务 02。
-2. 任务 02：可以启动终端原型了。
-3. 任务 03：先做纸面/终端博弈原型验证趣味性，最后才考虑联机。
+1. 任务 01：v0–v4 已全部完成（v3 协议机制 + v4 局域网权威服务端联机 + 中英文切换/交互导览）。
+2. 任务 02：v0 终端原型已完成（随机网络、前缀树路由、概率事件、蒙特卡洛）；下一步做 v1 概率事件系统与 v2 协议能力。
+3. 任务 03：待启动，先做纸面/终端博弈原型验证趣味性，最后才考虑联机。

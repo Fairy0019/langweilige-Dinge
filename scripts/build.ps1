@@ -44,14 +44,16 @@ if ($Task -eq '01') {
     exit $LASTEXITCODE
 }
 
-if ($Task -eq '02' -or $Task -eq '03') {
-    if ($Task -eq '02') {
-        Write-Host 'Task 02 (Packet Runner) is planned and has no build targets yet.'
-        Write-Host 'See modules\02-packet-runner\README.md and ROADMAP.md.'
-    } else {
-        Write-Host 'Task 03 (Rooted) is planned and has no build targets yet.'
-        Write-Host 'See modules\03-rooted\README.md and ROADMAP.md.'
-    }
+if ($Task -eq '02') {
+    $moduleScript = Join-Path $root 'modules\02-packet-runner\build.ps1'
+    $scriptArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $moduleScript, '-Config', $Config)
+    & powershell @scriptArgs
+    exit $LASTEXITCODE
+}
+
+if ($Task -eq '03') {
+    Write-Host 'Task 03 (Rooted) is planned and has no build targets yet.'
+    Write-Host 'See modules\03-rooted\README.md and ROADMAP.md.'
     exit 0
 }
 

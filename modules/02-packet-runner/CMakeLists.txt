@@ -1,15 +1,42 @@
 cmake_minimum_required(VERSION 3.20)
-project(task_02_packet_runner LANGUAGES CXX)
+project(packet_runner LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Placeholder: task 02 has no code yet. It stays a standalone configureable
-# project so it can be built independently without touching other tasks.
-message(STATUS "Task 02 (Packet Runner) is planned: no executable targets yet.")
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    enable_testing()
+endif()
 
-add_custom_target(task_02_status ALL
-    COMMAND ${CMAKE_COMMAND} -E echo "Task 02 (Packet Runner) is planned: see modules/02-packet-runner/ROADMAP.md"
-    VERBATIM
+function(packet_runner_set_warnings target)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8)
+    else()
+        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+endfunction()
+
+add_library(packet_runner_core STATIC
+    src/i18n.cpp
+    src/network.cpp
+    src/engine.cpp
 )
+target_include_directories(packet_runner_core PUBLIC include)
+packet_runner_set_warnings(packet_runner_core)
+
+add_executable(packet_runner src/main.cpp)
+target_link_libraries(packet_runner PRIVATE packet_runner_core)
+packet_runner_set_warnings(packet_runner)
+
+add_executable(packet_runner_tests
+    tests/test_main.cpp
+    tests/test_network.cpp
+    tests/test_engine.cpp
+    tests/test_i18n.cpp
+)
+target_link_libraries(packet_runner_tests PRIVATE packet_runner_core)
+target_include_directories(packet_runner_tests PRIVATE tests)
+packet_runner_set_warnings(packet_runner_tests)
+
+add_test(NAME packet_runner_tests COMMAND packet_runner_tests)
