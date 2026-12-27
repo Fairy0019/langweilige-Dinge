@@ -23,11 +23,20 @@ struct AclRule {
     IpPrefix prefix;
 };
 
+// Static destination NAT: packets arriving at `router` with destination
+// `public_ip` are rewritten to `inside_host`.
+struct NatRule {
+    int router = -1;
+    Ipv4 public_ip = 0;
+    int inside_host = -1;
+};
+
 struct Scenario {
     std::string name;
     Topology topology;
     std::vector<RouteConfig> routes;
     std::vector<AclRule> acls; // per-router rules, first match wins, default permit
+    std::vector<NatRule> nats; // destination NAT table entries
     TrafficProfile traffic;
 };
 
@@ -43,6 +52,7 @@ public:
 //   link <a> <b> <bandwidth_mbps> <latency_ms> <queue_capacity>
 //   route <router> <prefix> <next_hop>
 //   acl <router> <permit|deny> <destination_prefix>
+//   nat <router> <public_ip> <inside_host>
 //   rate <packets_per_second>
 //   source <host> <weight>
 //   dest <host> <weight>

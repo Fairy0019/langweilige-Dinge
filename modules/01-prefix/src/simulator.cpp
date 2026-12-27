@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <optional>
 #include <stdexcept>
+#include <unordered_map>
 #include <vector>
 
 namespace prefix {
@@ -120,6 +121,26 @@ public:
                 throw std::invalid_argument("acl source must be a router");
             }
             acls_[static_cast<std::size_t>(rule.router)].push_back(rule);
+        }
+
+        // NAT translation table: public IP -> inside host node (hash map).
+        nat_tables_.resize(static_cast<std::size_t>(topology_.node_count()));
+        for (const NatRule& rule : scenario.nats) {
+            if (rule.router < 0 || rule.router >= topology_.node_count()) {
+                throw std::invalid_argument("nat references invalid router");
+            }
+            if (topology_.node(rule.router).kind != NodeKind::Router) {
+                throw std::invalid_argument("nat source must be a router");
+            }
+            if (rule.inside_host < 0 || rule.inside_host >= topology_.node_count() ||
+                topology_.node(rule.inside_host).kind != NodeKind::Host) {
+                throw std::invalid_argument("nat inside endpoint must be a host");
+            }
+            auto& table = nat_tables_[static_cast<std::size_t>(rule.router)];
+            if (table.find(rule.public_ip) != table.end()) {
+                throw std::invalid_argument("duplicate nat mapping on router");
+            }
+            table.emplace(rule.public_ip, rule.inside_host);
         }
 
         packets_.reserve(static_cast<std::size_t>(options_.packets));
@@ -253,10 +274,19 @@ private:
             }
             --packet.ttl;
 
-            const Ipv4 destination_ip = topology_.node(packet.dst).ip;
+            Ipv4 destination_ip = topology_.node(packet.dst).ip;
             if (!acl_allows(node, destination_ip)) {
                 stats_.record_drop(DropReason::AclDenied);
                 return;
+            }
+            // Destination NAT: rewrite the public IP to the inside host, then
+            // route using the translated destination address.
+            const auto& nat_table = nat_tables_[static_cast<std::size_t>(node)];
+            const auto nat_found = nat_table.find(destination_ip);
+            if (nat_found != nat_table.end()) {
+                packet.dst = nat_found->second;
+                destination_ip = topology_.node(packet.dst).ip;
+                ++stats_.nat_translations;
             }
             const std::optional<int> routed =
                 tables_[static_cast<std::size_t>(node)].lookup(destination_ip);
@@ -294,6 +324,7 @@ private:
     TrafficGenerator generator_;
     std::vector<std::array<LinkDir, 2>> dirs_;
     std::vector<std::vector<AclRule>> acls_;
+    std::vector<std::unordered_map<Ipv4, int>> nat_tables_;
     std::vector<int> gateways_;
     std::vector<Packet> packets_;
     BinaryHeap<Event, EventLater> events_;

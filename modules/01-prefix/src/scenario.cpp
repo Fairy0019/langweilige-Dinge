@@ -200,6 +200,35 @@ Scenario parse_scenario(std::string_view text) {
                     fail(line_number, "invalid acl prefix: " + std::string(tokens[3]));
                 }
                 scenario.acls.push_back(AclRule{router, permit, *prefix});
+            } else if (command == "nat") {
+                if (tokens.size() != 4) {
+                    fail(line_number, "usage: nat <router> <public_ip> <inside_host>");
+                }
+                const int router = scenario.topology.find_node(tokens[1]);
+                if (router < 0) {
+                    fail(line_number, "nat references unknown router: " + std::string(tokens[1]));
+                }
+                if (scenario.topology.node(router).kind != NodeKind::Router) {
+                    fail(line_number, "nat source must be a router: " + std::string(tokens[1]));
+                }
+                const std::optional<Ipv4> public_ip = parse_ipv4(tokens[2]);
+                if (!public_ip.has_value()) {
+                    fail(line_number, "invalid nat public IP: " + std::string(tokens[2]));
+                }
+                const int inside_host = scenario.topology.find_node(tokens[3]);
+                if (inside_host < 0) {
+                    fail(line_number, "nat references unknown inside host: " + std::string(tokens[3]));
+                }
+                if (scenario.topology.node(inside_host).kind != NodeKind::Host) {
+                    fail(line_number, "nat inside endpoint must be a host: " + std::string(tokens[3]));
+                }
+                for (const NatRule& existing : scenario.nats) {
+                    if (existing.router == router && existing.public_ip == *public_ip) {
+                        fail(line_number, "duplicate nat mapping for " + std::string(tokens[2]) +
+                                              " on router " + std::string(tokens[1]));
+                    }
+                }
+                scenario.nats.push_back(NatRule{router, *public_ip, inside_host});
             } else if (command == "rate") {
                 if (tokens.size() != 2) {
                     fail(line_number, "usage: rate <packets_per_second>");

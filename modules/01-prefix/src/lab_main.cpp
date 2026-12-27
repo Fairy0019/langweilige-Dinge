@@ -1,7 +1,9 @@
 #include "prefix/domain_tree.hpp"
+#include "prefix/ipv6_trie.hpp"
 #include "prefix/lru_cache.hpp"
 #include "prefix/stats.hpp"
 #include "prefix/traffic.hpp"
+#include "prefix/vlan_stp.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -11,6 +13,7 @@
 #include <iostream>
 #include <optional>
 #include <random>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -30,6 +33,10 @@ void print_usage(const char* program) {
               << "      resolve names in a small DNS-style domain tree (exact + wildcard)\n"
               << "  cdn <capacity> <objects> <requests> <zipf_exponent> <seed>\n"
               << "      simulate an LRU cache over a Zipf request stream\n"
+              << "  ipv6\n"
+              << "      longest-prefix match demo on a 128-bit IPv6 prefix trie\n"
+              << "  stp\n"
+              << "      STP spanning tree (Kruskal + union-find) and VLAN reachability demo\n"
               << "  help\n";
 }
 
@@ -293,6 +300,73 @@ int run_cdn(int argc, char** argv) {
     return 0;
 }
 
+int run_ipv6() {
+    prefix::Ipv6Trie<std::string> trie;
+    const auto add = [&trie](const char* prefix, const char* label) {
+        const std::optional<prefix::Ipv6Prefix> parsed = prefix::parse_ipv6_prefix(prefix);
+        if (!parsed.has_value()) {
+            throw std::runtime_error(std::string("invalid IPv6 prefix: ") + prefix);
+        }
+        trie.insert(*parsed, label);
+    };
+    add("::/0", "default route");
+    add("2001:db8::/32", "ISP block");
+    add("2001:db8:1::/48", "branch A");
+    add("2001:db8:1:2::/64", "LAN A2");
+
+    const char* addresses[] = {
+        "2001:db8:1:2::42",
+        "2001:0db8:0001:0003:0000:0000:0000:0001",
+        "2001:db8:2::1",
+        "2001:db9::1",
+        "fe80::1",
+    };
+    std::cout << "IPv6 prefix trie demo (" << trie.size() << " prefixes)\n";
+    for (const char* address : addresses) {
+        const std::optional<prefix::Ipv6> parsed = prefix::parse_ipv6(address);
+        if (!parsed.has_value()) {
+            std::cout << address << " : INVALID\n";
+            continue;
+        }
+        const std::optional<std::string> match = trie.longest_match(*parsed);
+        std::cout << std::left << std::setw(42) << prefix::format_ipv6(*parsed) << " -> "
+                  << (match.has_value() ? *match : "<no match>") << "\n";
+    }
+    return 0;
+}
+
+int run_stp() {
+    // Switches A(0), B(1), C(2), D(3).
+    const char* names[] = {"A", "B", "C", "D"};
+    std::vector<prefix::SwitchLink> links = {
+        prefix::SwitchLink{0, 1, 1000.0, 0, 0},  // A-B trunk
+        prefix::SwitchLink{1, 2, 1000.0, 10, 0}, // B-C access VLAN 10
+        prefix::SwitchLink{2, 3, 100.0, 0, 0},   // C-D trunk
+        prefix::SwitchLink{0, 3, 100.0, 10, 0},  // A-D access VLAN 10 (redundant)
+        prefix::SwitchLink{1, 3, 100.0, 0, 0},   // B-D trunk (redundant)
+    };
+    const prefix::StpResult stp = prefix::compute_spanning_tree(links, 4);
+
+    std::cout << std::fixed << "STP demo (Kruskal spanning tree + union-find)\n";
+    for (std::size_t i = 0; i < links.size(); ++i) {
+        const prefix::SwitchLink& link = links[i];
+        const bool forwarding =
+            std::find(stp.forwarding.begin(), stp.forwarding.end(), static_cast<int>(i)) != stp.forwarding.end();
+        std::cout << names[link.a] << " -- " << names[link.b] << "  " << std::setw(6)
+                  << std::setprecision(0) << link.bandwidth_mbps << " Mbps  cost="
+                  << prefix::effective_link_cost(link) << "  "
+                  << (link.vlan == 0 ? std::string("trunk") : ("vlan " + std::to_string(link.vlan)))
+                  << "  " << (forwarding ? "FORWARDING" : "BLOCKED") << "\n";
+    }
+    std::cout << "total forwarding cost = " << stp.total_cost << "\n";
+    std::cout << std::setprecision(2) << std::boolalpha;
+    std::cout << "VLAN 10: A<->C = " << prefix::vlan_connected(4, links, stp, 10, 0, 2)
+              << ", A<->D = " << prefix::vlan_connected(4, links, stp, 10, 0, 3) << "\n";
+    std::cout << "VLAN 20: A<->C = " << prefix::vlan_connected(4, links, stp, 20, 0, 2)
+              << ", A<->D = " << prefix::vlan_connected(4, links, stp, 20, 0, 3) << "\n";
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -320,6 +394,12 @@ int main(int argc, char** argv) {
         }
         if (command == "cdn") {
             return run_cdn(argc, argv);
+        }
+        if (command == "ipv6") {
+            return run_ipv6();
+        }
+        if (command == "stp") {
+            return run_stp();
         }
     } catch (const std::exception& e) {
         std::cerr << "error: " << e.what() << "\n";

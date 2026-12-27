@@ -1,0 +1,22 @@
+# nat-demo: external client sends to public VIP 203.0.113.80; router r1
+# translates it to the inside web server 10.0.0.10.
+name nat-demo
+
+host ext 203.0.113.10
+host pub 203.0.113.80        # virtual public VIP placeholder (no link needed)
+host web 10.0.0.10
+router r1
+router r2
+
+link ext r1 100 1 32
+link r1 r2 10 5 16
+link r2 web 100 1 32
+
+route r1 10.0.0.10/32 r2
+route r2 10.0.0.10/32 web
+nat r1 203.0.113.80 web
+
+rate 500
+source ext 1
+dest pub 1
+size 256 1024

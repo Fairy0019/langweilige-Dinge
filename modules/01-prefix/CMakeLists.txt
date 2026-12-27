@@ -20,9 +20,17 @@ add_library(prefix_core STATIC
     src/vlsm.cpp
     src/operations.cpp
     src/routing_protocols.cpp
+    src/ipv6.cpp
+    src/vlan_stp.cpp
+    src/net_protocol.cpp
+    src/tcp_socket.cpp
+    src/arena_server.cpp
 )
 
 target_include_directories(prefix_core PUBLIC include)
+if(WIN32)
+    target_link_libraries(prefix_core PUBLIC ws2_32)
+endif()
 
 function(prefix_set_warnings target)
     if(MSVC)
@@ -46,6 +54,14 @@ add_executable(prefix_lab src/lab_main.cpp)
 target_link_libraries(prefix_lab PRIVATE prefix_core)
 prefix_set_warnings(prefix_lab)
 
+add_executable(prefix_server src/server_main.cpp)
+target_link_libraries(prefix_server PRIVATE prefix_core)
+prefix_set_warnings(prefix_server)
+
+add_executable(prefix_client src/client_main.cpp)
+target_link_libraries(prefix_client PRIVATE prefix_core)
+prefix_set_warnings(prefix_client)
+
 add_executable(prefix_tests
     tests/test_main.cpp
     tests/test_ip.cpp
@@ -61,6 +77,11 @@ add_executable(prefix_tests
     tests/test_routing_protocols.cpp
     tests/test_domain_tree.cpp
     tests/test_lru_cache.cpp
+    tests/test_nat.cpp
+    tests/test_ipv6.cpp
+    tests/test_vlan_stp.cpp
+    tests/test_net_protocol.cpp
+    tests/test_arena_server.cpp
 )
 target_link_libraries(prefix_tests PRIVATE prefix_core)
 target_include_directories(prefix_tests PRIVATE tests)

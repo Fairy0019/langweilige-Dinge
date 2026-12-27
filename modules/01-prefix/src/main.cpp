@@ -77,6 +77,11 @@ void print_scenario(const prefix::Scenario& scenario) {
                   << (acl.permit ? "permit" : "deny") << " " << prefix::format_prefix(acl.prefix)
                   << "\n";
     }
+    for (const prefix::NatRule& nat : scenario.nats) {
+        std::cout << "nat    " << scenario.topology.node(nat.router).name << " "
+                  << prefix::format_ipv4(nat.public_ip) << " -> "
+                  << scenario.topology.node(nat.inside_host).name << "\n";
+    }
     const prefix::TrafficProfile& traffic = scenario.traffic;
     if (traffic.arrival_model == prefix::ArrivalModel::Poisson) {
         std::cout << "traffic arrivals=poisson rate=" << traffic.rate_pps << " pps";

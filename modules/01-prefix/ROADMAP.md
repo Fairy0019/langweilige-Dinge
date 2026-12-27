@@ -1,6 +1,6 @@
 # 任务 01 路线图：《前缀 / Prefix》
 
-**一句话**：在二叉前缀树上切分地址空间（VLSM），按概率流量模型运营网络（ACL、RIP/OSPF 动态路由），再用 DNS 域名树和 CDN LRU 缓存等机制扩展，按送达率、时延、地址浪费和路由复杂度综合评分。
+**一句话**：在二叉前缀树上切分地址空间（VLSM），按概率流量模型运营网络（ACL、NAT、RIP/OSPF 动态路由），用 DNS 域名树、IPv6 前缀树、VLAN/STP 和 CDN LRU 缓存等机制扩展，最后通过 TCP 权威服务端进行房间挑战/排行榜联机。
 
 > 本路线图只属于任务 01。其他任务见仓库根 [`TASKS.md`](../../TASKS.md)。
 
@@ -31,28 +31,29 @@
   - [x] 卡方检验 RNG 均匀性（`prefix_lab chi-square`，单元测试）
   - [x] 种子关卡：`packets`/`seed` 可写在关卡文件并用 CLI 覆盖，运行可复现
   - [ ] 关卡列表菜单、Monte Carlo 自动调平衡（留到后续）
-- [ ] **v3 进阶协议机制**（已落地 ACL / RIP+OSPF / DNS / CDN LRU；NAT、VLAN/STP、IPv6 留后续）
+- [x] **v3 进阶协议机制**
   - [x] ACL 防火墙（场景 `acl` 规则、首匹配生效、默认 permit、`acl_denied` 丢包统计、`scenarios/acl-demo.net`）
-  - [ ] NAT（地址/端口转换与转换表，留后续）
+  - [x] NAT（静态目的地址转换：`nat <router> <public_ip> <inside_host>`、哈希转换表、`nat_translations` 统计、`scenarios/nat-demo.net`）
   - [x] DNS 域名树（`DomainTree<T>`、大小写/结尾点归一化、精确 + 通配符解析、`prefix_lab dns`）
-  - [ ] VLAN / STP（并查集 + 生成树，留后续）
+  - [x] VLAN / STP（`DisjointSet` 并查集 + Kruskal 生成树阻断环路 + VLAN 可达性、`prefix_lab stp`）
   - [x] 动态路由：RIP（跳数，同步 Bellman-Ford，最大 15 跳）/ OSPF（时延，Dijkstra），接入运营关卡 `routing ospf|rip`
-  - [ ] IPv6（128 位前缀树，留后续）
+  - [x] IPv6（128 位地址解析/规范化、`Ipv6Trie<T>` 最长前缀匹配、`prefix_lab ipv6`）
   - [x] CDN 缓存（LRU：哈希表 + 双向链表）与 Zipf 命中率实验（`LruCache`、`prefix_lab cdn`）
-- [ ] **v4 联机**
-  - [ ] 真 socket 编程：TCP 粘包/拆包、长度前缀协议、序列化
-  - [ ] 房间/对战或排行榜服务端、心跳、断线重连、权威服务端
-  - [ ] 回合同步与重放
+- [x] **v4 联机（局域网权威房间/排行榜）**
+  - [x] 真 socket 编程：Winsock2 TCP、4 字节大端长度前缀协议、文本字段转义序列化、`FrameDecoder` 处理粘包/拆包
+  - [x] 权威服务端 `prefix_server`：HELLO/WELCOME 会话令牌、START/ROUND/SUBMIT/SCORED/ROUND_END、服务端校验并计分、排行榜、心跳超时、断线重连
+  - [x] 客户端 `prefix_client`：交互命令 `start/auto/submit/heartbeat/replay/quit` 与 `--auto` 自动求解提交
+  - [x] 回合同步、重放日志（`REPLAY` 消息 / `replay_text()`）
 
-当前测试数：71 个（v0 的 19 个 + v1 的 14 个 + v2 的 19 个 + v3 的 19 个）。
+当前测试数：92 个（v0 19 + v1 14 + v2 19 + v3 32 + v4 8）。
 
 ## 三科映射
 
 | 学科 | 落点 |
 |---|---|
-| 数据结构 | 二叉前缀树 / Patricia 树、二叉堆、环形缓冲区、图、字典树（DNS 域名树）、哈希表 + 双向链表（LRU）、并查集、布隆过滤器 |
+| 数据结构 | 二叉前缀树 / Patricia 树（IPv4 + 128 位 IPv6）、二叉堆、环形缓冲区、图、字典树（DNS 域名树）、哈希表 + 双向链表（LRU）、并查集（STP）、哈希转换表（NAT）、布隆过滤器（可选） |
 | 概率论 | 泊松过程、指数分布、MMPP、离散加权分布、Zipf、均匀分布、期望/方差/分位数、大数定律、中心极限定理、置信区间、Wilson 区间、卡方检验、马尔可夫链、排队论 |
-| 计算机网络 | IPv4/CIDR/VLSM、ARP/MAC、路由表与 LPM、RIP（距离向量）/ OSPF（链路状态）、ACL 防火墙、TTL/ICMP、TCP/UDP、DNS 域名树与通配符、CDN 缓存命中率、DHCP/NAT（后续）、VLAN/STP（后续）、IPv6（后续）、socket 编程（v4） |
+| 计算机网络 | IPv4/CIDR/VLSM、IPv6、ARP/MAC、路由表与 LPM、RIP（距离向量）/ OSPF（链路状态）、ACL 防火墙、NAT、VLAN/STP、TTL/ICMP、TCP/UDP、DNS 域名树与通配符、CDN 缓存命中率、TCP 长度前缀帧/粘包拆包、权威服务端、心跳与重连、回合同步与重放 |
 
 ## 本任务工程约定
 

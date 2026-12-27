@@ -129,6 +129,7 @@ std::string format_stats(const Stats& stats) {
         << " p99=" << stats.percentile_latency_ms(99.0)
         << " max=" << stats.max_latency_ms() << "\n";
     out << "Hops       : avg=" << stats.avg_hops() << "\n";
+    out << "NAT        : translations=" << stats.nat_translations << "\n";
 
     const ConfidenceInterval latency_ci = mean_confidence_interval(stats.latencies_ms, 0.95);
     const ProportionInterval delivery_ci = wilson_interval(

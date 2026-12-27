@@ -1,6 +1,6 @@
 # 任务 01：《前缀 / Prefix》
 
-> 网络规划解谜 + 概率流量模拟 + 运营评分（单机）。当前状态：**v3 已完成，可玩**。
+> 网络规划解谜 + 概率流量模拟 + 运营评分 + 局域网联机挑战。当前状态：**v4 已完成，可玩**。
 >
 > 这是三个独立任务中的任务 01；任务区分与边界见仓库根 [`TASKS.md`](../../TASKS.md)，里程碑见 [`ROADMAP.md`](ROADMAP.md)。
 
@@ -8,19 +8,20 @@
 
 - **v1**：VLSM 子网规划解谜——给定地址块和子网主机需求，在二叉前缀树上切分地址空间，按地址浪费和路由聚合评分。
 - **v2**：把规划接入运营——自动生成主机、链路、路由表和流量，跑概率流量模拟，综合评分；新增 Zipf / 均匀目的分布、flow 抽样、两状态 MMPP 突发流量、置信区间、卡方检验和概率实验 CLI。
-- **v3**：进阶协议机制——ACL 防火墙（模拟器丢包原因 `acl_denied`）、动态路由 RIP/OSPF（运营模式自动生成路由表）、DNS 域名树（精确 + 通配符）、CDN LRU 缓存与 Zipf 命中率实验。
+- **v3**：进阶协议机制——ACL 防火墙、NAT 目的地址转换、动态路由 RIP/OSPF、DNS 域名树、CDN LRU 缓存与 Zipf 命中率实验、VLAN/STP（并查集 + 生成树）、IPv6 128 位前缀树。
+- **v4**：局域网联机——Winsock2 TCP、4 字节大端长度前缀协议与 `FrameDecoder`、文本字段序列化、权威房间/排行榜服务端 `prefix_server`、客户端 `prefix_client`、心跳/超时/断线重连/回放日志。
 - **v0**：无头模拟核心——前缀树最长前缀匹配、FIFO 队列、串行化/传播时延、丢包分类与时延统计。
 
 **不包含**：Roguelike 随机地图/掉落（任务 02）、双人地址树对战（任务 03）。
 
-v3 从路线图的进阶机制中选了四项落地；NAT、VLAN/STP、IPv6 前缀树留到后续。
+v3 与 v4 均已落地；任务 02/03 仍处于规划中。
 
 ## 独立构建与运行
 
 在仓库根目录执行：
 
 ```powershell
-# 构建 + 跑测试（71 个）
+# 构建 + 跑测试（92 个）
 powershell -ExecutionPolicy Bypass -File modules\01-prefix\build.ps1
 
 # 构建 + 跑测试 + 自动求解 vlsm-101 规划关卡
@@ -33,11 +34,43 @@ powershell -ExecutionPolicy Bypass -File modules\01-prefix\build.ps1 -Run
 脚本等价于在 `modules/01-prefix/` 下独立配置 CMake（也可以用 `cmake -S modules\01-prefix -B modules\01-prefix\build` 手动构建）。构建产物：
 
 - `modules/01-prefix/build/Release/prefix_plan.exe` — v1 规划 + v2 运营 + v3 动态路由终端游戏
-- `modules/01-prefix/build/Release/prefix_sim.exe` — v0/v2/v3 场景模拟器（含 ACL）
-- `modules/01-prefix/build/Release/prefix_lab.exe` — 概率、DNS、CDN 缓存实验工具
-- `modules/01-prefix/build/Release/prefix_tests.exe` — 71 个单元测试
+- `modules/01-prefix/build/Release/prefix_sim.exe` — v0/v2/v3 场景模拟器（含 ACL、NAT）
+- `modules/01-prefix/build/Release/prefix_lab.exe` — 概率、DNS、CDN、IPv6、STP/VLAN 实验工具
+- `modules/01-prefix/build/Release/prefix_server.exe` — v4 权威房间/排行榜服务端
+- `modules/01-prefix/build/Release/prefix_client.exe` — v4 终端客户端（交互 / `--auto`）
+- `modules/01-prefix/build/Release/prefix_tests.exe` — 92 个单元测试
 
-## v3：ACL、动态路由、DNS 域名树、CDN 缓存
+## v4：局域网联机（权威房间/排行榜）
+
+- 协议：`[4 字节大端长度][payload]`，payload 为 `TYPE\nkey=value\n...`，值转义 `\\`、`\n`、`\r`；`FrameDecoder` 处理 TCP 粘包/拆包
+- 流程：`HELLO/WELCOME`（发会话令牌）→ `START/ROUND`（广播同一关卡文本）→ `SUBMIT`（每子网一个字段）→ 服务端权威 `score_plan` → `SCORED` → 全部在线玩家提交后 `ROUND_END`（排行榜/胜者）→ `REPLAY` 重放；`HEARTBEAT/HEARTBEAT_ACK` 与令牌重连
+- 代码：`net_protocol.*`、`tcp_socket.*`、`arena_server.*`、`server_main.cpp`、`client_main.cpp`
+
+```powershell
+# 终端 1：启动服务端（默认 vlsm-101，也可 --level 指定关卡文件）
+modules\01-prefix\build\Release\prefix_server.exe --port 5555
+
+# 终端 2 / 3：交互客户端
+modules\01-prefix\build\Release\prefix_client.exe --port 5555 --name alice
+modules\01-prefix\build\Release\prefix_client.exe --port 5555 --name bob
+
+# 自动模式：连接 -> START（若需要）-> 本地求解 -> SUBMIT -> 打印 SCORED / ROUND_END
+modules\01-prefix\build\Release\prefix_client.exe --port 5555 --name alice --auto
+```
+
+交互客户端命令：`start | auto | submit <subnet>=<cidr> ... | heartbeat | replay | quit`。自动客户端输出示例：
+
+```text
+Connected to 127.0.0.1:5555 as alice
+[server] WELCOME id=1 name=alice phase=waiting players=1 round=0 token=...
+[server] ROUND level=<194 chars> level_name=vlsm-101 round=1
+[server] SCORED errors= round=1 score=100 stars=3 valid=1
+[server] ROUND_END leaderboard=alice:100:3 round=1 winner=alice
+```
+
+测试 `test_net_protocol.cpp`（6 个）与 `test_arena_server.cpp`（2 个，真实 loopback TCP 多人整回合、权威拒绝、重连、心跳超时、重放）；原理与自测题见 [`docs/notes/01-prefix-v4.md`](docs/notes/01-prefix-v4.md)。
+
+## v3：ACL、NAT、动态路由、DNS、CDN、VLAN/STP、IPv6
 
 ### ACL 防火墙（`prefix_sim`）
 
@@ -85,6 +118,24 @@ modules\01-prefix\build\Release\prefix_lab.exe cdn 10 100 50000 1.0 42
 
 输出 LRU 命中率，并与“静态最优（缓存最热的前 capacity 个对象）”命中率对比。
 
+### NAT 目的地址转换（`prefix_sim`）
+
+场景新增 `nat <router> <public_ip> <inside_host>`：到达 NAT 路由器且目的为 `public_ip` 的包被重写到内网主机，再查路由表；统计输出 `NAT : translations=...`。ACL 在 NAT 之前执行（匹配公网目的 IP）。
+
+```powershell
+modules\01-prefix\build\Release\prefix_sim.exe modules\01-prefix\scenarios\nat-demo.net --packets 500 --seed 42
+```
+
+### VLAN / STP 与 IPv6（`prefix_lab`）
+
+- `DisjointSet` 并查集 + Kruskal 生成树：STP 转发/阻断链路，支持 trunk/VLAN access 的 VLAN 可达性
+- `Ipv6Trie<T>`：128 位 IPv6 地址解析/RFC 5952 规范化 + 最长前缀匹配
+
+```powershell
+modules\01-prefix\build\Release\prefix_lab.exe stp
+modules\01-prefix\build\Release\prefix_lab.exe ipv6
+```
+
 原理与自测题见 [`docs/notes/01-prefix-v3.md`](docs/notes/01-prefix-v3.md)。
 
 ## v2：运营模式与概率评估
@@ -114,6 +165,7 @@ Delivered  : 1000 / 1000 (100.00%)
 Dropped    : 0 (no_route=0, ttl_expired=0, queue_full=0, no_link=0, acl_denied=0)
 Latency ms : min=7.062 avg=8.219 stddev=0.828 p50=8.073 p95=9.856 p99=10.951 max=12.320
 Hops       : avg=3.000
+NAT        : translations=0
 Latency CI : 95% CI for mean = [8.167, 8.270] ms (n=1000)
 Delivery CI: 95% Wilson CI = [99.617%, 100.000%]
 Target p95 : 20.0 ms
@@ -264,6 +316,7 @@ Delivered  : 1990 / 2000 (99.50%)
 Dropped    : 10 (no_route=0, ttl_expired=0, queue_full=10, no_link=0, acl_denied=0)
 Latency ms : min=7.071 avg=10.358 stddev=2.757 p50=9.347 p95=16.213 p99=17.693 max=19.350
 Hops       : avg=3.000
+NAT        : translations=0
 Latency CI : 95% CI for mean = [10.237, 10.479] ms (n=1990)
 Delivery CI: 95% Wilson CI = [99.082%, 99.728%]
 Simulated  : 1444.40 ms
@@ -300,10 +353,11 @@ modules/01-prefix/
 │   ├── 01-prefix-v0.md     # 地址树、事件模拟、泊松流量
 │   ├── 01-prefix-v1.md     # VLSM、路由聚合、评分
 │   ├── 01-prefix-v2.md     # 运营模式、Zipf/MMPP、置信区间、卡方
-│   └── 01-prefix-v3.md     # ACL、RIP/OSPF、DNS 域名树、CDN LRU 缓存
-├── include/prefix/         # 头文件（ip, trie, heap, ring buffer, topology, routing, traffic, stats, scenario, simulator, level, vlsm, operations, routing_protocols, domain_tree, lru_cache）
-├── src/                    # 核心库 + prefix_sim / prefix_plan / prefix_lab 入口
-├── tests/                  # 71 个单元测试 + 轻量断言框架
+│   ├── 01-prefix-v3.md     # ACL、NAT、RIP/OSPF、DNS、CDN LRU、VLAN/STP、IPv6
+│   └── 01-prefix-v4.md     # TCP 长度前缀协议、权威服务端、心跳/重连/重放
+├── include/prefix/         # 头文件（ip, ipv6, trie, heap, ring buffer, topology, routing, routing_protocols, vlan_stp, traffic, stats, scenario, simulator, level, vlsm, operations, domain_tree, lru_cache, net_protocol, tcp_socket, arena_server）
+├── src/                    # 核心库 + prefix_sim / prefix_plan / prefix_lab / prefix_server / prefix_client 入口
+├── tests/                  # 92 个单元测试 + 轻量断言框架
 ├── levels/
 │   ├── vlsm-101.net        # 纯规划关卡
 │   ├── branch-office.net   # 规划 + 运营关卡
@@ -311,5 +365,6 @@ modules/01-prefix/
 └── scenarios/
     ├── demo-office.net     # 泊松 + 加权目的
     ├── zipf-burst.net      # MMPP + Zipf 目的
-    └── acl-demo.net        # ACL 防火墙演示
+    ├── acl-demo.net        # ACL 防火墙演示
+    └── nat-demo.net        # NAT 目的地址转换演示
 ```
