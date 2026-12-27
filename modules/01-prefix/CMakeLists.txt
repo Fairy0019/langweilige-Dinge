@@ -9,6 +9,8 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     enable_testing()
 endif()
 
+option(PREFIX_ENABLE_TLS "Enable TLS via Windows SChannel (Windows only)" ON)
+
 add_library(prefix_core STATIC
     src/ip.cpp
     src/topology.cpp
@@ -24,12 +26,18 @@ add_library(prefix_core STATIC
     src/vlan_stp.cpp
     src/net_protocol.cpp
     src/tcp_socket.cpp
+    src/tls_socket.cpp
+    src/crypto.cpp
+    src/auth.cpp
     src/arena_server.cpp
 )
 
 target_include_directories(prefix_core PUBLIC include)
 if(WIN32)
-    target_link_libraries(prefix_core PUBLIC ws2_32)
+    target_link_libraries(prefix_core PUBLIC ws2_32 secur32 crypt32)
+    if(PREFIX_ENABLE_TLS)
+        target_compile_definitions(prefix_core PUBLIC PREFIX_HAS_TLS=1)
+    endif()
 endif()
 
 function(prefix_set_warnings target)
@@ -82,9 +90,13 @@ add_executable(prefix_tests
     tests/test_vlan_stp.cpp
     tests/test_net_protocol.cpp
     tests/test_arena_server.cpp
+    tests/test_tls.cpp
+    tests/test_crypto_auth.cpp
+    tests/test_arena_polish.cpp
 )
 target_link_libraries(prefix_tests PRIVATE prefix_core)
 target_include_directories(prefix_tests PRIVATE tests)
+target_compile_definitions(prefix_tests PRIVATE PREFIX_TEST_CERT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/certs")
 prefix_set_warnings(prefix_tests)
 
 add_test(NAME prefix_tests COMMAND prefix_tests)

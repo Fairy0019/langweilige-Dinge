@@ -1,3 +1,4 @@
+#include "prefix/auth.hpp"
 #include "prefix/domain_tree.hpp"
 #include "prefix/ipv6_trie.hpp"
 #include "prefix/lru_cache.hpp"
@@ -9,6 +10,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <optional>
@@ -37,6 +39,10 @@ void print_usage(const char* program) {
               << "      longest-prefix match demo on a 128-bit IPv6 prefix trie\n"
               << "  stp\n"
               << "      STP spanning tree (Kruskal + union-find) and VLAN reachability demo\n"
+              << "  users add <file> <name> <password> [iterations]\n"
+              << "      add a user (PBKDF2-HMAC-SHA256) to a users file for prefix_server --users\n"
+              << "  users list <file>\n"
+              << "      list users in a users file\n"
               << "  help\n";
 }
 
@@ -367,6 +373,63 @@ int run_stp() {
     return 0;
 }
 
+int run_users(int argc, char** argv) {
+    if (argc < 4) {
+        std::cerr << "error: usage: users add <file> <name> <password> [iterations] | users list <file>\n";
+        return 2;
+    }
+    const std::string action = argv[2];
+    const std::string path = argv[3];
+    prefix::UserStore users;
+    std::string error;
+    std::ifstream probe(path, std::ios::binary);
+    const bool exists = probe.good();
+    probe.close();
+    if (exists && !prefix::load_users_file(path, users, &error)) {
+        std::cerr << "error: " << error << "\n";
+        return 1;
+    }
+    if (action == "list") {
+        if (argc != 4) {
+            std::cerr << "error: usage: users list <file>\n";
+            return 2;
+        }
+        std::cout << "users in " << path << ": " << users.size() << "\n";
+        for (const auto& entry : users) {
+            std::cout << "  " << entry.first << " (iterations=" << entry.second.iterations << ")\n";
+        }
+        return 0;
+    }
+    if (action == "add") {
+        if (argc != 6 && argc != 7) {
+            std::cerr << "error: usage: users add <file> <name> <password> [iterations]\n";
+            return 2;
+        }
+        std::uint32_t iterations = 10000;
+        if (argc == 7) {
+            std::uint64_t parsed = 0;
+            if (!parse_u64(argv[6], parsed) || parsed == 0 || parsed > 10000000ULL) {
+                std::cerr << "error: iterations must be an integer in [1, 10000000]\n";
+                return 2;
+            }
+            iterations = static_cast<std::uint32_t>(parsed);
+        }
+        if (!prefix::add_user(users, argv[4], argv[5], iterations, &error)) {
+            std::cerr << "error: " << error << "\n";
+            return 1;
+        }
+        if (!prefix::save_users_file(path, users, &error)) {
+            std::cerr << "error: " << error << "\n";
+            return 1;
+        }
+        std::cout << "added user '" << argv[4] << "' to " << path << " (PBKDF2-HMAC-SHA256, "
+                  << iterations << " iterations)\n";
+        return 0;
+    }
+    std::cerr << "error: unknown users action: " << action << "\n";
+    return 2;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -400,6 +463,9 @@ int main(int argc, char** argv) {
         }
         if (command == "stp") {
             return run_stp();
+        }
+        if (command == "users") {
+            return run_users(argc, argv);
         }
     } catch (const std::exception& e) {
         std::cerr << "error: " << e.what() << "\n";

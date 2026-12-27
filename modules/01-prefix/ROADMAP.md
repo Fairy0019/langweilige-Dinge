@@ -44,8 +44,13 @@
   - [x] 权威服务端 `prefix_server`：HELLO/WELCOME 会话令牌、START/ROUND/SUBMIT/SCORED/ROUND_END、服务端校验并计分、排行榜、心跳超时、断线重连
   - [x] 客户端 `prefix_client`：交互命令 `start/auto/submit/heartbeat/replay/quit` 与 `--auto` 自动求解提交
   - [x] 回合同步、重放日志（`REPLAY` 消息 / `replay_text()`）
+- [x] **v4 打磨：TLS、认证、房间列表、回合计时器**
+  - [x] Windows SChannel TLS 1.2（`TlsServerContext`/`TlsClientContext`/`TlsTransport`、PFX 证书、客户端 DER 证书 pinning、`--tls/--cert/--cacert/--insecure`）
+  - [x] 认证：纯 C++ SHA-256/HMAC/PBKDF2-HMAC-SHA256、用户文件 `prefix_lab users add/list`、`--users/--password`、`auth_failed`、登录令牌与连接接管
+  - [x] 房间列表：`ROOMS/ROOM_LIST`、`CREATE_ROOM`、`JOIN_ROOM`、`LEAVE_ROOM`，每房间独立回合/排行榜/容量限制
+  - [x] 回合计时器：`--round-timeout`、`ROUND timeout_ms`、超时自动 `SCORED(round timeout)` + `ROUND_END reason=timeout`
 
-当前测试数：92 个（v0 19 + v1 14 + v2 19 + v3 32 + v4 8）。
+当前测试数：104 个（v0 19 + v1 14 + v2 19 + v3 32 + v4 基础 8 + v4 打磨 12）。
 
 ## 三科映射
 

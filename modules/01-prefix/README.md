@@ -1,6 +1,6 @@
 # 任务 01：《前缀 / Prefix》
 
-> 网络规划解谜 + 概率流量模拟 + 运营评分 + 局域网联机挑战。当前状态：**v4 已完成，可玩**。
+> 网络规划解谜 + 概率流量模拟 + 运营评分 + 局域网联机挑战。当前状态：**v4 已完成（含 TLS、认证、房间列表、回合计时器）**。
 >
 > 这是三个独立任务中的任务 01；任务区分与边界见仓库根 [`TASKS.md`](../../TASKS.md)，里程碑见 [`ROADMAP.md`](ROADMAP.md)。
 
@@ -9,7 +9,7 @@
 - **v1**：VLSM 子网规划解谜——给定地址块和子网主机需求，在二叉前缀树上切分地址空间，按地址浪费和路由聚合评分。
 - **v2**：把规划接入运营——自动生成主机、链路、路由表和流量，跑概率流量模拟，综合评分；新增 Zipf / 均匀目的分布、flow 抽样、两状态 MMPP 突发流量、置信区间、卡方检验和概率实验 CLI。
 - **v3**：进阶协议机制——ACL 防火墙、NAT 目的地址转换、动态路由 RIP/OSPF、DNS 域名树、CDN LRU 缓存与 Zipf 命中率实验、VLAN/STP（并查集 + 生成树）、IPv6 128 位前缀树。
-- **v4**：局域网联机——Winsock2 TCP、4 字节大端长度前缀协议与 `FrameDecoder`、文本字段序列化、权威房间/排行榜服务端 `prefix_server`、客户端 `prefix_client`、心跳/超时/断线重连/回放日志。
+- **v4**：局域网联机——Winsock2 TCP、4 字节大端长度前缀协议与 `FrameDecoder`、文本字段序列化、权威房间/排行榜服务端 `prefix_server`、客户端 `prefix_client`、心跳/超时/断线重连/回放日志；打磨轮加入 **SChannel TLS 1.2 + 证书 pinning**、**PBKDF2 密码认证**、**多房间列表/创建/加入/离开**、**回合计时器自动结算**。
 - **v0**：无头模拟核心——前缀树最长前缀匹配、FIFO 队列、串行化/传播时延、丢包分类与时延统计。
 
 **不包含**：Roguelike 随机地图/掉落（任务 02）、双人地址树对战（任务 03）。
@@ -21,7 +21,7 @@ v3 与 v4 均已落地；任务 02/03 仍处于规划中。
 在仓库根目录执行：
 
 ```powershell
-# 构建 + 跑测试（92 个）
+# 构建 + 跑测试（104 个）
 powershell -ExecutionPolicy Bypass -File modules\01-prefix\build.ps1
 
 # 构建 + 跑测试 + 自动求解 vlsm-101 规划关卡
@@ -38,9 +38,9 @@ powershell -ExecutionPolicy Bypass -File modules\01-prefix\build.ps1 -Run
 - `modules/01-prefix/build/Release/prefix_lab.exe` — 概率、DNS、CDN、IPv6、STP/VLAN 实验工具
 - `modules/01-prefix/build/Release/prefix_server.exe` — v4 权威房间/排行榜服务端
 - `modules/01-prefix/build/Release/prefix_client.exe` — v4 终端客户端（交互 / `--auto`）
-- `modules/01-prefix/build/Release/prefix_tests.exe` — 92 个单元测试
+- `modules/01-prefix/build/Release/prefix_tests.exe` — 104 个单元测试
 
-## v4：局域网联机（权威房间/排行榜）
+## v4：局域网联机（权威房间/排行榜 + TLS/认证/房间/计时器）
 
 - 协议：`[4 字节大端长度][payload]`，payload 为 `TYPE\nkey=value\n...`，值转义 `\\`、`\n`、`\r`；`FrameDecoder` 处理 TCP 粘包/拆包
 - 流程：`HELLO/WELCOME`（发会话令牌）→ `START/ROUND`（广播同一关卡文本）→ `SUBMIT`（每子网一个字段）→ 服务端权威 `score_plan` → `SCORED` → 全部在线玩家提交后 `ROUND_END`（排行榜/胜者）→ `REPLAY` 重放；`HEARTBEAT/HEARTBEAT_ACK` 与令牌重连
@@ -58,17 +58,46 @@ modules\01-prefix\build\Release\prefix_client.exe --port 5555 --name bob
 modules\01-prefix\build\Release\prefix_client.exe --port 5555 --name alice --auto
 ```
 
-交互客户端命令：`start | auto | submit <subnet>=<cidr> ... | heartbeat | replay | quit`。自动客户端输出示例：
+交互客户端命令：`start | auto | submit <subnet>=<cidr> ... | heartbeat | replay | rooms | create <name> | join <id> | leave | quit`。自动客户端输出示例：
 
 ```text
 Connected to 127.0.0.1:5555 as alice
-[server] WELCOME id=1 name=alice phase=waiting players=1 round=0 token=...
-[server] ROUND level=<194 chars> level_name=vlsm-101 round=1
+[server] WELCOME id=1 name=alice phase=waiting players=1 room=1 room_name=lobby round=0 token=...
+[server] ROUND level=<194 chars> level_name=vlsm-101 round=1 timeout_ms=60000
 [server] SCORED errors= round=1 score=100 stars=3 valid=1
-[server] ROUND_END leaderboard=alice:100:3 round=1 winner=alice
+[server] ROUND_END leaderboard=alice:100:3 reason=all_submitted round=1 winner=alice
 ```
 
-测试 `test_net_protocol.cpp`（6 个）与 `test_arena_server.cpp`（2 个，真实 loopback TCP 多人整回合、权威拒绝、重连、心跳超时、重放）；原理与自测题见 [`docs/notes/01-prefix-v4.md`](docs/notes/01-prefix-v4.md)。
+### TLS（Windows SChannel）
+
+- `prefix_server --tls --cert <server.pfx> --cert-password <pw>` 用 SChannel 包装每条连接（TLS 1.2）
+- 客户端 `--tls --cacert <server.crt>` 对服务器证书做 DER pinning；`--insecure` 仅用于演示
+- 测试证书在 `certs/`（自签、CN=localhost、SAN localhost + 127.0.0.1，PFX 口令 `prefix-dev`，仅测试用）
+
+```powershell
+modules\01-prefix\build\Release\prefix_server.exe --port 5555 --tls --cert modules\01-prefix\certs\server.pfx --cert-password prefix-dev
+modules\01-prefix\build\Release\prefix_client.exe --port 5555 --name alice --tls --cacert modules\01-prefix\certs\server.crt
+```
+
+### 认证（PBKDF2-HMAC-SHA256）
+
+- `prefix_lab users add users.txt <name> <password> [iterations]` 生成用户文件（随机盐 + PBKDF2-HMAC-SHA256）
+- 服务端 `--users users.txt` 开启密码认证；`HELLO` 需带正确的 `password` 或重连 `token`，失败返回 `ERROR auth_failed`
+- 客户端 `--password <pw>`；明文模式下密码可被窃听，请配合 `--tls`
+
+```powershell
+modules\01-prefix\build\Release\prefix_lab.exe users add users.txt alice wonderland 10000
+modules\01-prefix\build\Release\prefix_server.exe --port 5555 --users users.txt --tls --cert modules\01-prefix\certs\server.pfx --cert-password prefix-dev
+modules\01-prefix\build\Release\prefix_client.exe --port 5555 --name alice --password wonderland --tls --cacert modules\01-prefix\certs\server.crt
+```
+
+### 房间列表与回合计时器
+
+- 默认房间 `1: lobby`；`ROOMS` / `CREATE_ROOM` / `JOIN_ROOM` / `LEAVE_ROOM`，每房间独立回合、独立排行榜，`--max-room-players` 控制容量（默认 16）
+- 客户端交互命令：`rooms`、`create <name>`、`join <id>`、`leave`；自动模式支持 `--room <id>`
+- `--round-timeout <ms>`（默认 60000，0 关闭）：到期未提交的在线玩家记 `SCORED valid=0 errors=round timeout`，广播 `ROUND_END reason=timeout`
+
+测试：`test_net_protocol.cpp`、`test_arena_server.cpp`、`test_crypto_auth.cpp`、`test_tls.cpp`、`test_arena_polish.cpp`（含真实 SChannel TLS 回环与认证/房间/计时器整合）；原理与自测题见 [`docs/notes/01-prefix-v4.md`](docs/notes/01-prefix-v4.md)。
 
 ## v3：ACL、NAT、动态路由、DNS、CDN、VLAN/STP、IPv6
 
@@ -354,10 +383,11 @@ modules/01-prefix/
 │   ├── 01-prefix-v1.md     # VLSM、路由聚合、评分
 │   ├── 01-prefix-v2.md     # 运营模式、Zipf/MMPP、置信区间、卡方
 │   ├── 01-prefix-v3.md     # ACL、NAT、RIP/OSPF、DNS、CDN LRU、VLAN/STP、IPv6
-│   └── 01-prefix-v4.md     # TCP 长度前缀协议、权威服务端、心跳/重连/重放
-├── include/prefix/         # 头文件（ip, ipv6, trie, heap, ring buffer, topology, routing, routing_protocols, vlan_stp, traffic, stats, scenario, simulator, level, vlsm, operations, domain_tree, lru_cache, net_protocol, tcp_socket, arena_server）
+│   └── 01-prefix-v4.md     # TCP 长度前缀协议、权威服务端、TLS/认证、房间列表、回合计时器
+├── certs/                  # 仅测试用的自签证书（PEM/PFX），见 certs/README.md
+├── include/prefix/         # 头文件（ip, ipv6, trie, heap, ring buffer, topology, routing, routing_protocols, vlan_stp, traffic, stats, scenario, simulator, level, vlsm, operations, domain_tree, lru_cache, crypto, auth, net_protocol, tcp_socket, transport, tls_socket, arena_server）
 ├── src/                    # 核心库 + prefix_sim / prefix_plan / prefix_lab / prefix_server / prefix_client 入口
-├── tests/                  # 92 个单元测试 + 轻量断言框架
+├── tests/                  # 104 个单元测试 + 轻量断言框架
 ├── levels/
 │   ├── vlsm-101.net        # 纯规划关卡
 │   ├── branch-office.net   # 规划 + 运营关卡
